@@ -1,0 +1,4 @@
+PINGVerter==2.1.7
+numpy==2.0.2
+pandas==2.3.3
+Pillow==11.3.0

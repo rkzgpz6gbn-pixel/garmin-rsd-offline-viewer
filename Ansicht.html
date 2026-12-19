@@ -1,0 +1,3081 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Garmin Sonar · Garmin-RSD</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101419;color:#eef1f4;font:15px system-ui,sans-serif}
+main{max-width:1280px;margin:auto;padding:20px}h1{font-size:23px;margin:0 0 16px}.line{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:12px}
+button,select{background:#242d37;border:1px solid #516173;color:inherit;padding:8px 11px;border-radius:6px;font:inherit;cursor:pointer}
+button[aria-pressed=true]{background:#356779}button:disabled{opacity:.45}input[type=range]{accent-color:#79bed0}label{display:flex;align-items:center;gap:6px}
+#position{flex:1;min-width:145px}#period{font-variant-numeric:tabular-nums;min-width:155px}
+#visible-utc{flex-basis:100%;font-size:13px;color:#c7d5df;font-variant-numeric:tabular-nums}
+#plot{position:relative;display:flex;background:#090c10;border:1px solid #384451}
+#viewport{flex:1;min-width:0;height:min(65vh,680px);overflow:auto;overscroll-behavior:contain}
+#strips.side{display:flex;flex-direction:column}
+#strips.depth{display:flex;height:100%;width:max-content}
+.strip{flex:none;position:relative;background:#090c10;overflow:hidden}
+.side .strip{width:100%}
+.depth .strip{height:100%}
+.strip canvas{display:block;width:100%;height:100%;cursor:crosshair}
+.ping-marker{position:absolute;width:16px;height:16px;border:2px solid #fff2a1;border-radius:50%;box-shadow:0 0 0 2px #24303b;transform:translate(-50%,-50%);pointer-events:none}
+#ruler{position:absolute;inset:0 auto auto 0;overflow:hidden;pointer-events:none}
+#ruler span{position:absolute;display:grid;place-items:center;width:22px;height:22px;transform:translate(-50%,-50%);border:1px solid #fff2a1;border-radius:50%;background:#151a20;color:#fff4bd;font-weight:700;font-size:12px}
+#ruler i{position:absolute;height:2px;background:#fff2a1;transform-origin:left center;box-shadow:0 0 0 1px #151a20}
+#ruler b{position:absolute;left:0;right:0;border-top:1px dashed #fff2a1}
+#ruler [hidden]{display:none}
+.time-marker{position:absolute;pointer-events:none;z-index:1}
+#ruler{z-index:2}
+.side .time-marker{left:0;width:100%;border-top:2px dashed #87e4e6;transform:translateY(-50%)}
+.depth .time-marker{top:0;height:100%;border-left:2px dashed #87e4e6;transform:translateX(-50%)}
+.ping-gap-marker{position:absolute;pointer-events:none;z-index:1}
+.side .ping-gap-marker{width:50%;border-top:2px dashed #ffc98e}
+.depth .ping-gap-marker{top:0;height:100%;border-left:2px dashed #ffc98e}
+#ping-gap-list{padding-left:0;list-style:none}
+#ping-gap-list li{margin:5px 0}
+#time-search{margin:0 0 12px}
+#time-search summary{cursor:pointer}
+#time-search form{margin:8px 0}
+#time-search input{color-scheme:dark;background:#101419;color:inherit;border:1px solid #516173;border-radius:4px;padding:7px;font:inherit}
+#search-time{width:9em}
+#time-result{display:block;color:#9be2e4;font-variant-numeric:tabular-nums}
+#comparison[hidden]{display:none}
+#depth-window-controls[hidden]{display:none}
+#depth-window-value{font-variant-numeric:tabular-nums;min-width:94px}
+#comparison-result{font-variant-numeric:tabular-nums;color:#9be2e4}
+#comparison-images{margin:0 0 12px}
+#comparison-images summary{cursor:pointer}
+#comparison-panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:10px}
+#comparison-panels figure{margin:0;padding:8px;border:1px solid #384451;border-radius:6px;min-width:0}
+#comparison-panels canvas{display:block;width:100%;height:174px;background:#0d171e}
+#comparison-panels figcaption{font-size:13px;font-variant-numeric:tabular-nums}
+#boat-track{margin:14px 0;padding:10px 12px;border:1px solid #384451;border-radius:6px}
+#boat-track summary{cursor:pointer;font-weight:650}
+#track-controls{margin-top:10px}
+#track-channel-label[hidden]{display:none}
+#track-map{display:block;width:100%;height:clamp(220px,38vh,420px);border:1px solid #384451;background:#0b141a;cursor:crosshair}
+#track-info,#track-selection{display:block;margin:7px 0;font-variant-numeric:tabular-nums}
+#track-selection{color:#9be2e4}
+#coordinate-search input{width:min(230px,58vw);padding:7px;background:#101419;color:inherit;border:1px solid #516173;border-radius:4px;font:inherit}
+#coordinate-result{display:block;color:#9be2e4;font-variant-numeric:tabular-nums}
+#coordinate-passes[hidden]{display:none}
+#pass-comparison{margin:8px 0 12px}
+#pass-comparison p{margin:7px 0;color:#c7d5df}
+#pass-previews{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:10px}
+#pass-previews figure{margin:0;padding:9px;border:1px solid #384451;border-radius:6px;min-width:0}
+#pass-previews figure[data-selected=true]{border-color:#87e4e6}
+#pass-previews canvas{display:block;width:100%;height:174px;background:#0d171e}
+#pass-previews button{width:100%;text-align:left;margin-bottom:6px}
+#coordinate-map-legend[hidden]{display:none}
+#coordinate-map-legend{color:#efb9f4;font-size:13px}
+#target-map-legend[hidden]{display:none}
+#target-map-legend{color:#c792ea;font-size:13px}
+#target-plausibility{display:block;color:#9be2e4;font-variant-numeric:tabular-nums}
+#target-plausibility[data-warning=true]{color:#f3b77b;font-weight:600}
+.coordinate-estimate{position:absolute;top:0;transform:translate(-50%,-55%);padding:0 4px;border:1px dashed #ffe49a;border-radius:4px;background:#1a222b;color:#ffe49a}
+#track-depth-legend[hidden]{display:none}
+#track-depth-ramp{width:min(136px,26vw);height:8px;border-radius:4px}
+#track-depth-flat,#track-depth-missing{height:9px;width:9px;display:inline-block;border-radius:50%}
+#track-depth-missing{background:#a2aab2}
+#track-depth-scale{display:flex;align-items:center;gap:7px;font-variant-numeric:tabular-nums}
+#track-depth-scale[hidden],#track-depth-scale [hidden]{display:none}
+#measurement{margin:8px 0 10px;padding:8px 12px;border:1px solid #384451;border-radius:6px}
+#measurement p{margin:5px 0}
+#measurement [hidden]{display:none}
+#ground-fields input{width:7em;padding:7px;background:#101419;color:inherit;border:1px solid #516173;border-radius:4px;font:inherit}
+#findings{margin:14px 0;padding:10px 12px;border:1px solid #384451;border-radius:6px}
+#findings summary{cursor:pointer;font-weight:650}
+#finding-form,#finding-list{margin-top:10px}
+#finding-form label{flex-wrap:wrap}
+#finding-form [hidden]{display:none}
+#finding-form input,#finding-form textarea{padding:7px;background:#101419;color:inherit;border:1px solid #516173;border-radius:4px;font:inherit}
+#finding-list{list-style:none;padding:0}
+#finding-list>li{margin:8px 0}
+#finding-list ul{list-style:none;padding-left:16px}
+#finding-list .line{gap:8px;margin-bottom:5px}
+#finding-list li button:first-child{text-align:left}
+#finding-status{display:block;color:#bac4ce;margin-top:8px}
+#point{border:1px solid #384451;background:#1a222b;border-radius:6px;padding:8px 12px;margin:8px 0 12px}
+#point[hidden],#point-coords[hidden],#point-clock[hidden]{display:none}
+#point-info{margin:4px 0 6px}
+#coordinates{min-width:215px;padding:7px;background:#101419;color:inherit;border:1px solid #516173;border-radius:4px;font:inherit}
+.strip.gap{display:grid;place-items:center;background:#202733;color:#c5cdd7;font-size:12px}
+#side-axis{margin:0 1px;color:#c7cfd8}
+#side-labels{display:flex;justify-content:space-between;padding:4px 0;font-size:12px}
+#side-scale{position:relative;height:24px;border-top:1px solid #384451}
+#side-scale,#depth-scale{font-size:12px;font-variant-numeric:tabular-nums}
+#side-scale span,#depth-scale span{position:absolute;white-space:nowrap}
+#side-scale span{top:4px;transform:translateX(-50%)}
+#side-scale span:first-child{transform:none}
+#side-scale span:last-child{transform:translateX(-100%)}
+#depth-scale{flex:0 0 46px;position:relative;padding-left:7px;color:#c7cfd8}
+#depth-scale span{transform:translateY(-50%)}
+#depth-scale span:first-child{transform:none}
+#depth-scale span:last-child{transform:translateY(-100%)}
+#grid{position:absolute;inset:0 auto auto 0;pointer-events:none}
+#grid i{position:absolute;background:rgba(222,232,242,.24)}
+#grid.side i{width:1px;height:100%}
+#grid.depth i{width:100%;height:1px}
+p{margin:12px 0;color:#bac4ce}#hint{font-size:13px}#status{color:#f3b77b}
+</style>
+</head>
+<body><main>
+<h1>Garmin Sonar · Garmin-RSD</h1>
+<p id="partial-recording" role="status" hidden>Teilansicht: Mindestens ein Sonardatensatz endet außerhalb der RSD.</p>
+<p id="gps-coverage" role="status" hidden></p>
+<div class="line" aria-label="Ansicht">
+<button type="button" data-mode="side" aria-pressed="true">SideVü</button>
+<button type="button" data-mode="clear" aria-pressed="false">ClearVü</button>
+<button type="button" data-mode="chirp" aria-pressed="false">Klassisches CHIRP</button>
+<label>Palette <select id="palette"></select></label>
+<label id="range-label">Fensterhöhe <select id="range"></select></label>
+<label><input id="show-grid" type="checkbox"> Messlinien</label>
+<button id="measure" type="button" aria-pressed="false">Zwei Punkte messen</button>
+</div>
+<div class="line">
+<input id="position" type="range" min="0" max="43" value="0" aria-label="Position in der Aufnahme"><output id="period" aria-live="off"></output>
+<label>Bildlauf-Zoom <input id="zoom" type="range" min="50" max="250" step="10" value="100"><output id="zoom-value">100 %</output></label>
+<label>Zeitzone <select id="timezone"><option value="Europe/Berlin">Berlin</option><option value="UTC">UTC</option></select></label>
+<output id="visible-utc" aria-live="off"></output>
+</div>
+<div id="depth-window-controls" class="line" hidden>
+<label>Starttiefe <input id="depth-start" type="range" min="0" max="0" step="0.25" value="0">
+<output id="depth-window-value"></output></label>
+</div>
+<div id="comparison" class="line" hidden>
+<output id="comparison-result" role="status"></output>
+<button id="clear-comparison" type="button">Zeitmarke lösen</button>
+</div>
+<details id="comparison-images" hidden>
+<summary>Sonarmodi an dieser Zeitmarke vergleichen</summary>
+<p>Türkis markiert den nächsten Ping, Orange die Pinglücken nach dem gewählten Filter. Jeder Modus verwendet seine eigene Farbpalette und Skala.</p>
+<div id="comparison-panels"></div>
+</details>
+<details id="time-search">
+<summary>Zu Aufnahmeuhrzeit springen</summary>
+<form id="time-form" class="line">
+<label>Datum <input id="search-date" type="date" required></label>
+<label>Uhrzeit <input id="search-time" type="text" inputmode="text" required maxlength="12" placeholder="HH:MM:SS,mmm"></label>
+<button type="submit">Ping suchen</button>
+</form>
+<output id="time-result" role="status"></output>
+</details>
+<details id="ping-gaps">
+<summary id="ping-gap-summary">Pingabstände über 2 s</summary>
+<label>Pingabstände anzeigen <select id="ping-gap-threshold">
+<option value="250">über 0,25 s</option><option value="500">über 0,5 s</option>
+<option value="1000">über 1 s</option><option value="2000" selected>über 2 s</option><option value="5000">über 5 s</option>
+</select></label>
+<ul id="ping-gap-list"></ul>
+</details>
+<div class="line">
+<label>Bildprofil <select id="profile"><option value="balanced">Ausgewogen</option><option value="shadows">Schatten</option><option value="echoes">Starke Echos</option><option value="manual">Manuell</option></select></label>
+<label>Ausgleich pro Meter <input id="adaptive" type="range" min="0" max="100" value="25"><output id="adaptive-value">25 %</output></label>
+<label>Kontrast <input id="contrast" type="range" min="60" max="180" value="100"><output id="contrast-value">100 %</output></label>
+<label>Helligkeit <input id="brightness" type="range" min="-45" max="45" value="0"><output id="brightness-value">0</output></label>
+<label>Mitteltöne <input id="gamma" type="range" min="60" max="170" value="100"><output id="gamma-value">100 %</output></label>
+<button id="reset" type="button">Zurücksetzen</button>
+</div>
+<div id="plot">
+<div id="viewport" tabindex="0" aria-label="Fortlaufendes Sonarbild"><div id="strips"></div></div>
+<div id="depth-scale" aria-label="Tiefe"></div>
+<div id="grid" aria-hidden="true" hidden></div>
+<div id="ruler" aria-hidden="true" hidden><b hidden></b><i hidden></i><span hidden>A</span><span hidden>B</span></div>
+</div>
+<div id="side-axis">
+<div id="side-scale" aria-label="Schrägentfernung in Metern"></div>
+<div id="side-labels"><span>Backbord</span><span>Steuerbord</span></div>
+</div>
+<section id="point" aria-label="Angeklickter Sonarpunkt" hidden>
+<p id="point-info" role="status"></p>
+<div id="point-clock" class="line" hidden>
+<span id="point-time"></span>
+<button id="copy-point" type="button">Pingdaten kopieren</button>
+<button id="add-finding" type="button">Fundstelle markieren</button>
+<button id="zoom-depth-point" type="button" hidden>Auf diese Tiefe zoomen</button>
+</div>
+<div id="point-coords" class="line" hidden>
+<label>Aufgezeichnete Bootsposition <input id="coordinates" readonly></label>
+<button id="copy-coordinates" type="button">Koordinaten kopieren</button>
+<button id="show-boat-track" type="button">Auf Bootsspur zeigen</button>
+<output id="copy-status"></output>
+</div>
+<p id="point-water-depth" hidden></p>
+<details id="target-estimate" hidden>
+<summary>Geschätzte Zielkoordinate · Übungsauswertung</summary>
+<p>Für ein Echo am ebenen Grund. Die Richtung stammt aus der Bootsspur. Gib den Versatz des Gebers gegenüber der GPS-Antenne ein. Positive Werte zeigen zum Bug bzw. nach Steuerbord.</p>
+<form id="target-form" class="line">
+<label>Geberhöhe über Grund (m) <input id="target-height" type="number" step="any" min="0"></label>
+<label>Tiefenbezug <select id="target-depth-reference">
+<option value="">Bitte wählen</option><option value="surface">Ab Wasseroberfläche</option><option value="transducer">Ab Geber</option>
+</select></label>
+<button id="target-use-depth" type="button">Pingtiefe als Näherung übernehmen</button>
+<small>„Ab Wasseroberfläche“ setzt voraus, dass der Geber 20 cm unter Wasser sitzt. Bei anderer Einbautiefe die Geberhöhe über Grund manuell eingeben.</small>
+<label>Längsversatz (m) <input id="target-forward" type="number" step="any" required></label>
+<label>Querversatz (m) <input id="target-right" type="number" step="any" required></label>
+<button type="submit">Zielkoordinate schätzen</button>
+<button id="target-copy" type="button" disabled>Schätzung kopieren</button>
+<button id="target-save-existing" type="button" hidden disabled>Schätzung an Fundstelle speichern</button>
+</form>
+<output id="target-result" role="status"></output>
+<output id="target-plausibility" role="status"></output>
+<output id="target-copy-status" role="status"></output>
+</details>
+<output id="point-copy-status"></output>
+</section>
+<details id="boat-track">
+<summary>Bootsspur</summary>
+<div id="track-controls" class="line">
+<label id="track-channel-label">Sonarseite <select id="track-channel"><option value="0">Backbord</option><option value="1">Steuerbord</option></select></label>
+<label><input id="track-nearby" type="checkbox"> Eine Minute vor und nach dem markierten Ping</label>
+<label><input id="track-depth" type="checkbox"> Spur nach Tiefe einfärben</label>
+<button id="export-pings" type="button" disabled>Pings als CSV sichern</button>
+</div>
+<form id="coordinate-search" class="line">
+<label>Breite, Länge (WGS 84) <input id="coordinate-input" type="text" required maxlength="100" placeholder="Breitengrad, Längengrad" aria-describedby="coordinate-formats"></label>
+<button type="submit">Bootspunkt suchen</button>
+<button id="coordinate-jump" type="button" hidden>Zum Ping im Sonar</button>
+<button id="coordinate-copy" type="button" hidden>Vorbeifahrt kopieren</button>
+</form>
+<p id="coordinate-formats">Dezimalgrad, Grad und Dezimalminuten oder Grad, Minuten und Sekunden mit N/S/E/O/W.</p>
+<output id="coordinate-result" role="status"></output>
+<output id="coordinate-copy-status" role="status"></output>
+<p id="coordinate-pass-count" hidden></p>
+<div id="coordinate-passes" class="line" aria-label="Weitere Vorbeifahrten" hidden></div>
+<details id="pass-comparison" hidden>
+<summary>Sonarbilder der Vorbeifahrten vergleichen</summary>
+<p>Backbord links, Steuerbord rechts. Türkis markiert den nächsten Bootsping zur Meldung, Orange die Pinglücken nach dem gewählten Filter. Der gelbe Balken zeigt den aufgezeichneten Messbereich der geschätzten Sonarseite. ≈ markiert die geschätzte Position bei ebenem Grund.</p>
+<div id="pass-previews"></div>
+</details>
+<div id="coordinate-map-legend" class="line" hidden>
+<span id="coordinate-map-note"></span>
+<button id="coordinate-map-fit" type="button" aria-pressed="false" hidden>Spur und Meldung einpassen</button>
+</div>
+<div id="target-map-legend" class="line" hidden>
+<span id="target-map-note">⊕ Geschätzte Zielkoordinate (Schätzung) · gestrichelt zum markierten Ping</span>
+</div>
+<p id="track-caption">Aufgezeichnete Bootsposition je Ping. Klick oder Pfeiltasten wählen einen Ping.</p>
+<canvas id="track-map" tabindex="0" aria-label="Nordorientierte Bootsspur" aria-describedby="track-caption track-depth-legend target-map-legend track-info track-selection"></canvas>
+<div id="track-depth-legend" class="line" hidden>
+<span>Aufgezeichnete Tiefe am Boot</span>
+<span id="track-depth-scale">
+<span id="track-depth-min"></span><span id="track-depth-ramp"></span><span id="track-depth-flat" hidden></span><span id="track-depth-max"></span>
+</span>
+<span><span id="track-depth-missing" aria-hidden="true"></span> Tiefe fehlt</span>
+</div>
+<output id="track-info"></output>
+<output id="track-selection" role="status"></output>
+<details>
+<summary>GPS-Referenz vergleichen</summary>
+<p>Importiere einen zeitgleich aufgenommenen GPX-Track mit Zeitzone je Trackpunkt. Der Vergleich nutzt die aufgezeichnete Bootsspur im gewählten Modus, auf der gewählten Seite und im angezeigten Zeitfenster. Je Garmin-Ping zählt höchstens eine Zuordnung.</p>
+<form id="reference-compare" class="line">
+<label>GPX-Track <input id="reference-file" type="file" accept=".gpx,application/gpx+xml" required></label>
+<label>Max. Zeitdifferenz (s) <input id="reference-tolerance" type="number" min="0" max="60" step="0.001" value="0.5" required></label>
+<button type="submit">Positionen vergleichen</button>
+<button id="reference-export" type="button" disabled>Vergleich als CSV sichern</button>
+</form>
+<output id="reference-result" role="status"></output>
+<details id="reference-outliers" hidden>
+<summary>Größte horizontale Abweichungen prüfen</summary>
+<ol id="reference-pairs"></ol>
+</details>
+</details>
+</details>
+<details id="findings">
+<summary>Fundstellen <span id="finding-count"></span></summary>
+<form id="finding-form" hidden>
+<div id="measurement-fields" class="line" hidden>
+<label>Fundstelle <select id="measurement-finding"></select></label>
+<label>Messbezeichnung <input id="measurement-name" maxlength="100"></label>
+</div>
+<div id="finding-fields" class="line">
+<label>Name <input id="finding-name" required maxlength="100"></label>
+<label>Notiz <textarea id="finding-note" rows="2" maxlength="2000"></textarea></label>
+<label>Gemeldete Koordinate <input id="finding-reported-coordinate" maxlength="100" placeholder="Breite, Länge"></label>
+<button id="copy-search-coordinate" type="button" hidden>Suchkoordinate übernehmen</button>
+</div>
+<div class="line">
+<button type="submit">Speichern</button>
+<button type="button" id="cancel-finding">Abbrechen</button>
+</div>
+<p id="finding-form-status" role="status"></p>
+</form>
+<ul id="finding-list"></ul>
+<div class="line">
+<button id="save-findings" type="button" disabled>Fundstellen sichern (JSON)</button>
+<button id="load-findings" type="button">Fundstellen laden</button>
+<input id="finding-file" type="file" accept=".json,application/json" hidden>
+<button id="report-findings" type="button" disabled>Bericht (HTML)</button>
+<button id="export-measurements" type="button" disabled>Messwerte als CSV sichern</button>
+</div>
+<output id="finding-status" role="status"></output>
+</details>
+<section id="measurement" aria-label="Zweipunktmessung" hidden>
+<label id="shadow-field" hidden><input id="measure-shadow" type="checkbox"> Objekthöhe aus Schatten schätzen</label>
+<p id="shadow-instructions" hidden>A an den Schattenbeginn direkt hinter dem Objekt am Grund setzen, B an das Schattenende. Beide Punkte müssen auf derselben Sonarseite und in derselben Ping-Zeile liegen. Nahe der gelben Linie rastet B in die Zeile von A ein. Die Schätzung setzt ebenen Grund voraus.</p>
+<div id="ground-fields" class="line" hidden>
+<label>Grundmodell <select id="ground-source"><option value="ping">RSD-Pingtiefe als Näherung</option><option value="manual">Geberhöhe über Grund eingeben</option><option value="none">Ohne Grundmodell</option></select></label>
+<label id="height-a-field" hidden><span id="height-a-label">Geberhöhe A (m)</span> <input id="height-a" type="number" step="any" min="0"></label>
+<label id="height-b-field" hidden>Geberhöhe B (m) <input id="height-b" type="number" step="any" min="0"></label>
+</div>
+<p id="measure-result" role="status"></p>
+<button id="copy-measurement" type="button" hidden>Messung kopieren</button>
+<button id="save-measurement" type="button" hidden>Messung speichern</button>
+<output id="measure-copy-status"></output>
+</section>
+<p id="status" role="status"></p><p id="hint"></p>
+</main>
+<!-- EMBEDDED_TILES -->
+<script>
+"use strict";
+const config = /* VIEW_CONFIG */ null;
+const byId=id=>document.getElementById(id);
+byId("partial-recording").hidden=!config.truncatedRecord;
+const pos=byId("position"), viewport=byId("viewport"), strips=byId("strips");
+const adjustment=["adaptive","contrast","brightness","gamma"].map(byId);
+const palettes={
+ side:[[0,9,5,3],[64,34,20,12],[128,88,53,32],[192,167,103,62],[255,255,202,137]],
+ plotterAmber:[[0,9,5,3],[24,39,24,15],[48,40,25,16],[72,61,37,24],[96,80,49,31],[120,99,61,39],
+               [144,121,75,46],[168,133,83,48],[255,255,202,137]],
+ clear:[[0,0,0,0],[90,0,3,7],[110,0,8,21],[145,0,62,143],[174,21,104,224],[194,242,139,33],[255,255,205,127]],
+ plotterClear:[[0,0,0,0],[24,0,0,0],[48,0,0,1],[72,0,0,2],[96,1,3,7],[120,2,23,52],[145,0,59,142],
+               [174,1,96,230],[188,146,117,102],[200,217,136,55],[215,237,158,71],[235,251,183,96],[255,255,205,127]],
+ chirp:[[0,3,3,44],[42,11,14,145],[85,22,45,203],[128,24,172,212],[170,214,222,48],[212,226,95,11],[255,137,11,4]],
+ gray:[[0,5,5,5],[255,255,255,255]],
+ inverse:[[0,248,248,248],[255,5,5,5]],
+ ice:[[0,0,3,8],[75,12,24,51],[150,40,107,167],[215,131,215,240],[255,244,253,255]],
+ copper:[[0,4,0,1],[85,67,13,12],[155,167,48,21],[220,244,140,51],[255,255,232,172]],
+ night:[[0,0,2,8],[100,8,27,73],[165,17,100,155],[215,54,211,167],[255,246,255,198]],
+ heat:[[0,1,1,12],[80,55,7,82],[143,143,25,81],[208,248,104,28],[255,255,245,149]]
+};
+const modePalettes={
+ side:[["side","Bernstein"],["plotterAmber","Bernstein · Plotterabgleich"],["ice","Eisblau"],["copper","Kupfer"]],
+ clear:[["clear","Blau–Orange"],["plotterClear","Blau–Orange · Plotterabgleich"],["night","Blau–Grün"],["copper","Kupfer"]],
+ chirp:[["chirp","CHIRP klassisch"],["heat","Wärmefarben"],["night","Blau–Grün"]]
+};
+const profiles={balanced:[25,100,0,100],shadows:[20,92,0,130],echoes:[10,125,-8,85]};
+const imageSettings=new Map();
+const viewSettingsKey="sonar-ansicht:"+config.recordingId;
+const measurementsByMode=new Map();
+const defaultGround={source:"ping"};
+let mode=config.modes[0], blocks=[], revision=0, scheduled=false, selectedPoint=null;
+let comparisonAnchor=null;
+let measuring=false, measurePoints=[];
+pos.max=Math.max(0, Math.ceil(config.duration/30)-1);
+document.querySelectorAll("[data-mode]").forEach(button=>{
+  button.hidden=!config.modes.includes(button.dataset.mode);
+  button.setAttribute("aria-pressed",String(button.dataset.mode===mode));
+});
+for(const depth of [...new Set([config.depthMax,20,15,14,13,12,10,8,6,4,3,2,1])].filter(n=>n<=config.depthMax)){
+  byId("range").add(new Option(depth+" m",depth));
+}
+const clock=s=>[Math.floor(s/60),s%60].map(n=>String(n).padStart(2,"0")).join(":");
+const swatches=stops=>Array.from({length:256},(_,v)=>{
+  const end=stops.findIndex(([level],i)=>i>0&&level>=v);
+  const [low,...from]=stops[end-1], [high,...to]=stops[end];
+  return from.map((c,k)=>Math.round(c+(to[k]-c)*(v-low)/(high-low)));
+});
+const lut=Object.fromEntries(Object.entries(palettes).map(([name,stops])=>[name,swatches(stops)]));
+const buffer=document.createElement("canvas");
+const ink=buffer.getContext("2d",{willReadFrequently:true});
+const isSide=()=>mode==="side";
+const zoom=()=>Number(byId("zoom").value)/100;
+const depthSpan=()=>Number(byId("range").value);
+const depthStart=()=>Number(byId("depth-start").value);
+const depthFraction=meter=>(meter-depthStart())/depthSpan();
+const depthKey=()=>depthStart()+":"+depthSpan();
+const timeScale=()=>isSide()?viewport.clientWidth/970*zoom():zoom();
+const settingValues=()=>adjustment.map(el=>Number(el.value));
+
+function setDepthWindow(span,top){
+  byId("range").value=String(span);
+  const field=byId("depth-start");
+  field.max=config.depthMax-span;
+  field.disabled=Number(field.max)===0;
+  field.value=String(top);
+}
+function fitDepthWindow(min,max){
+  if(min>=depthStart()&&max<depthStart()+depthSpan())return;
+  const choices=Array.from(byId("range").options,el=>Number(el.value)).sort((a,b)=>a-b);
+  const span=max-min+.5>depthSpan()?(choices.find(value=>value>=max-min+.5)??config.depthMax):depthSpan();
+  setDepthWindow(span,(min+max-span)/2);
+  refresh();
+}
+function loadImageSettings(){
+  const options=[...modePalettes[mode],["gray","Graustufen"],["inverse","Graustufen invertiert"]];
+  const saved=imageSettings.get(mode);
+  byId("palette").replaceChildren(...options.map(([value,label])=>new Option(label,value)));
+  byId("palette").value=saved?.palette??options[0][0];
+  byId("profile").value=saved?.profile??"balanced";
+  adjustment.forEach((el,i)=>el.value=(saved?.values??profiles.balanced)[i]);
+  setDepthWindow(saved?.span??config.depthMax,saved?.top??0);
+  updateImageLabels();
+}
+function storeModeSettings(){
+  imageSettings.set(mode,{palette:byId("palette").value,profile:byId("profile").value,values:settingValues(),
+                          span:depthSpan(),top:depthStart()});
+}
+function rememberView(){
+  storeModeSettings();
+  try{
+    localStorage.setItem(viewSettingsKey,JSON.stringify({
+      version:1,
+      modes:Object.fromEntries(imageSettings),
+      zoom:Number(byId("zoom").value),
+      timeZone:byId("timezone").value,
+      pingGapThreshold:byId("ping-gap-threshold").value,
+      grid:byId("show-grid").checked,
+      trackDepth:byId("track-depth").checked
+    }));
+  }catch{
+    // The settings remain available in this tab when browser storage is unavailable.
+  }
+}
+function restoreView(){
+  let saved;
+  try{saved=JSON.parse(localStorage.getItem(viewSettingsKey));}catch{return;}
+  if(saved?.version!==1)return;
+  const validNumber=(value,field)=>Number.isFinite(value)&&value>=Number(field.min)&&value<=Number(field.max);
+  const spans=Array.from(byId("range").options,el=>Number(el.value));
+  for(const id of config.modes){
+    const data=saved.modes?.[id];
+    if(!data)continue;
+    const allowedPalettes=modePalettes[id].map(([value])=>value).concat("gray","inverse");
+    const span=spans.includes(data.span)?data.span:config.depthMax;
+    const profile=[...Object.keys(profiles),"manual"].includes(data.profile)?data.profile:"balanced";
+    const values=profile==="manual"?adjustment.map((el,i)=>
+      validNumber(data.values?.[i],el)?data.values[i]:Number(el.defaultValue)):profiles[profile];
+    imageSettings.set(id,{
+      palette:allowedPalettes.includes(data.palette)?data.palette:allowedPalettes[0],
+      profile,values,span,
+      top:Number.isFinite(data.top)?Math.max(0,Math.min(config.depthMax-span,data.top)):0
+    });
+  }
+  const zoomField=byId("zoom");
+  if(validNumber(saved.zoom,zoomField))zoomField.value=String(saved.zoom);
+  if(["Europe/Berlin","UTC"].includes(saved.timeZone))byId("timezone").value=saved.timeZone;
+  const gapThreshold=byId("ping-gap-threshold");
+  if([...gapThreshold.options].some(option=>option.value===saved.pingGapThreshold))gapThreshold.value=saved.pingGapThreshold;
+  byId("show-grid").checked=saved.grid===true;
+  byId("grid").hidden=!byId("show-grid").checked;
+  byId("track-depth").checked=saved.trackDepth===true;
+}
+function updateImageLabels(){
+  settingValues().forEach((value,i)=>{
+    byId(adjustment[i].id+"-value").textContent=i===2?value:value+" %";
+  });
+}
+function dimensions(tile){
+  // PNG stores width and height in its fixed-size IHDR header.
+  const bytes=Uint8Array.from(atob(tile.textContent.slice(22,54)),c=>c.charCodeAt(0));
+  const header=new DataView(bytes.buffer);
+  return [header.getUint32(16),header.getUint32(20)];
+}
+function resizeStrips(){
+  const side=isSide(), scale=timeScale();
+  for(const block of blocks){
+    const size=Math.max(1,(side?block.height:block.width)*scale);
+    block.node.style[side?"height":"width"]=size+"px";
+  }
+  byId("zoom-value").textContent=byId("zoom").value+" %";
+}
+function meterTicks(span,step,from=0){
+  const end=from+span, ticks=[from];
+  for(let n=(Math.floor(from/step)+1)*step;n<=end-step*.5;n+=step){
+    if(n-from>=step*.4)ticks.push(n);
+  }
+  ticks.push(end);
+  return ticks;
+}
+function drawAxes(){
+  const side=isSide(), sideAxis=byId("side-axis"), sideScale=byId("side-scale"), depthScale=byId("depth-scale");
+  const grid=byId("grid"), axis=side?sideScale:depthScale;
+  sideAxis.hidden=!side;
+  depthScale.hidden=side;
+  byId("range-label").style.display=side?"none":"flex";
+  byId("depth-window-controls").hidden=side;
+  sideAxis.style.width=viewport.clientWidth+"px";
+  depthScale.style.height=viewport.clientHeight+"px";
+  grid.style.width=viewport.clientWidth+"px";
+  grid.style.height=viewport.clientHeight+"px";
+  grid.className=side?"side":"depth";
+  axis.replaceChildren();
+  grid.replaceChildren();
+  const span=side?config.sideMax:depthSpan(), from=side?0:depthStart();
+  byId("depth-window-value").textContent=from.toLocaleString("de-DE")+"–"+(from+span).toLocaleString("de-DE")+" m";
+  const step=side?(span>35?10:span>10?5:span>4?2:1):(span<=2?.5:span<=6?1:span<=14?2:5);
+  const ticks=meterTicks(span,step,from);
+  if(side)ticks.unshift(...ticks.slice(1).reverse().map(n=>-n));
+  for(const n of ticks){
+    const position=(side?50+n/span*50:(n-from)/span*100)+"%";
+    const property=side?"left":"top";
+    const label=document.createElement("span");
+    label.style[property]=position;
+    label.textContent=Math.abs(n).toLocaleString("de-DE")+" m";
+    axis.append(label);
+    if(side?(n!==0&&Math.abs(n)<span):(n>from&&n<from+span)){
+      const line=document.createElement("i");
+      line.style[property]=position;
+      grid.append(line);
+    }
+  }
+  byId("hint").textContent=side
+    ?"Nach unten scrollen für frühere Pings. Die Skala zeigt die Schrägentfernung."
+    :"Nach links scrollen für frühere Pings. Graue Bereiche liegen außerhalb der Reichweite des jeweiligen Pings.";
+}
+function buildTrack(section){
+  const indices=Array.from({length:Number(pos.max)+1},(_,n)=>n);
+  if(isSide())indices.reverse();
+  revision++;
+  strips.replaceChildren();
+  selectedPoint=null;
+  const [located,total]=config.gpsCoverage?.[mode]??[0,0];
+  const coverage=byId("gps-coverage");
+  coverage.hidden=!total||located===total;
+  coverage.textContent=located===0?"Diese Ansicht enthält keine aufgezeichneten Bootspositionen.":
+    (total-located).toLocaleString("de-DE")+" von "+total.toLocaleString("de-DE")+" Pings ohne aufgezeichnete Bootsposition.";
+  trackSelection=null;
+  trackData=null;
+  clearCoordinateMatch();
+  byId("point").hidden=true;
+  strips.className=isSide()?"side":"depth";
+  blocks=indices.map(index=>{
+    const id=mode+"-"+String(index).padStart(2,"0");
+    const tile=byId(id), gps=byId("gps-"+id);
+    const [width,height]=tile?dimensions(tile):[120,120];
+    const node=document.createElement("div");
+    node.className=tile?"strip":"strip gap";
+    if(!tile)node.textContent="Keine Pings";
+    strips.append(node);
+    const block={index,tile,gps,width,height,node,drawn:-1,pending:-1};
+    if(tile)node.addEventListener("click",event=>selectPing(event,block));
+    return block;
+  });
+  drawAxes();
+  resizeStrips();
+  showPingGaps();
+  jumpTo(section);
+  drawBoatTrack();
+}
+function jumpTo(section){
+  const block=blocks[isSide()?blocks.length-1-section:section];
+  if(!block)return;
+  const offset=isSide()?block.node.offsetTop-strips.offsetTop:block.node.offsetLeft-strips.offsetLeft;
+  if(isSide())viewport.scrollTop=offset;
+  else viewport.scrollLeft=offset;
+  schedule();
+}
+function centerOnPing(block,fraction,focus=true){
+  const rect=block.node.getBoundingClientRect(), view=viewport.getBoundingClientRect();
+  if(isSide())viewport.scrollTop+=rect.top-view.top+rect.height*fraction-viewport.clientHeight/2;
+  else viewport.scrollLeft+=rect.left-view.left+rect.width*fraction-viewport.clientWidth/2;
+  if(focus){
+    viewport.focus({preventScroll:true});
+    viewport.scrollIntoView({block:"nearest"});
+  }
+  schedule();
+}
+function clearTimeSearch(){
+  strips.querySelector(".time-marker")?.remove();
+  byId("time-result").textContent="";
+}
+function clearComparison(){
+  comparisonAnchor=null;
+  clearTimeSearch();
+  byId("comparison").hidden=true;
+  byId("comparison-result").textContent="";
+  byId("comparison-images").hidden=true;
+  byId("comparison-panels").replaceChildren();
+}
+function setComparison(ping){
+  comparisonAnchor={mode,ping};
+  byId("comparison").hidden=false;
+  byId("comparison-result").textContent="Vergleichszeit · "+modeName(mode)+" · Ping "+ping[3]+" · "+relativeTime(ping)+" seit Start";
+  byId("comparison-images").hidden=config.modes.length<2;
+  renderModeComparison();
+}
+byId("clear-comparison").onclick=clearComparison;
+let defaultSearchDate="";
+function setDefaultSearchDate(){
+  if(!Number.isFinite(config.firstUtcMs))return;
+  const field=byId("search-date");
+  if(field.value&&field.value!==defaultSearchDate)return;
+  const timeZone=byId("timezone").value;
+  const parts=new Intl.DateTimeFormat("en-CA",{timeZone,year:"numeric",month:"2-digit",day:"2-digit"})
+    .formatToParts(config.firstUtcMs);
+  const values=Object.fromEntries(parts.map(({type,value})=>[type,value]));
+  defaultSearchDate=values.year+"-"+values.month+"-"+values.day;
+  field.value=defaultSearchDate;
+}
+function parseSearchTime(date,time,timeZone){
+  const match=/^([01]\d|2[0-3]):([0-5]\d)(?::([0-5]\d)(?:[,.](\d{1,3}))?)?$/.exec(time.trim());
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!match){
+    throw new Error("Datum und Uhrzeit als HH:MM oder HH:MM:SS,mmm eingeben.");
+  }
+  const [,hour,minute,second="00",fraction=""]=match;
+  const wallTime=Date.parse(date+"T"+hour+":"+minute+":"+second+"."+fraction.padEnd(3,"0")+"Z");
+  if(!Number.isFinite(wallTime)||new Date(wallTime).toISOString().slice(0,10)!==date){
+    throw new Error("Dieses Datum ist ungültig.");
+  }
+  if(timeZone==="UTC")return wallTime;
+  const tzFormat=new Intl.DateTimeFormat("en",{timeZone,timeZoneName:"longOffset"});
+  const offsetAt=utc=>{
+    const zone=tzFormat.formatToParts(utc).find(part=>part.type==="timeZoneName").value;
+    if(zone==="GMT")return 0;
+    const parts=/^GMT([+-])(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(zone);
+    if(!parts)throw new Error("Zeitzonenversatz nicht verfügbar. Bitte UTC wählen.");
+    const [,sign,hours,minutes,secs="0"]=parts;
+    return (sign==="-"?-1:1)*(3600*Number(hours)+60*Number(minutes)+Number(secs))*1000;
+  };
+  // Both offsets must be checked when a local clock hour repeats or is skipped.
+  const offsets=new Set([-86400000,0,86400000].map(delta=>offsetAt(wallTime+delta)));
+  const candidates=[...offsets].map(offset=>wallTime-offset).filter(utc=>utc+offsetAt(utc)===wallTime);
+  if(candidates.length>1)throw new Error("Die Ortszeit kommt bei der Zeitumstellung zweimal vor. Bitte UTC wählen.");
+  if(!candidates.length)throw new Error("Diese Ortszeit entfällt bei der Zeitumstellung. Bitte UTC wählen.");
+  return candidates[0];
+}
+function findNearestPing(target,pingTime,tiles=blocks){
+  let nearest=null, first=Infinity, last=-Infinity;
+  for(const block of tiles){
+    for(const [channel,group] of (pingGroups(block)??[]).entries()){
+      for(const [index,ping] of group.entries()){
+        if(!ping)continue;
+        const time=pingTime(ping);
+        if(!Number.isFinite(time))continue;
+        first=Math.min(first,time);
+        last=Math.max(last,time);
+        const distance=Math.abs(time-target);
+        if(!nearest||distance<nearest.distance||
+           (distance===nearest.distance&&(time<nearest.time||(time===nearest.time&&channel<nearest.channel)))){
+          nearest={block,channel,index,ping,time,distance};
+        }
+      }
+    }
+  }
+  return {nearest,first,last};
+}
+function findTimedPing(target){return findNearestPing(target,ping=>ping[7]);}
+byId("time-form").onsubmit=event=>{
+  event.preventDefault();
+  clearComparison();
+  const output=byId("time-result");
+  let target;
+  try{
+    target=parseSearchTime(byId("search-date").value,byId("search-time").value,byId("timezone").value);
+  }catch(error){
+    output.textContent=error.message;
+    return;
+  }
+  const {nearest,first,last}=findTimedPing(target);
+  if(!nearest){output.textContent="Diese Ansicht enthält keine Aufnahmeuhrzeit.";return;}
+  if(target<first||target>last){
+    output.textContent="Außerhalb der aufgezeichneten Zeiten · "+formatUtc(first)+" bis "+formatUtc(last);
+    return;
+  }
+  const {time:utc,ping,distance}=nearest;
+  const difference=distance===0?"Zeit stimmt mit der Eingabe überein":
+    seconds(distance/1000)+(utc<target?" vor":" nach")+" der Eingabe";
+  output.textContent="Ping "+ping[3]+" · "+formatUtc(utc)+" · "+difference;
+  setComparison(ping);
+  highlightPing(nearest);
+};
+function highlightPing(entry,center=true,keepCoordinate=false,keepTrackSelection=false){
+  selectedPoint?.block.node.querySelector(".ping-marker")?.remove();
+  selectedPoint=null;
+  byId("point").hidden=true;
+  strips.querySelector(".time-marker")?.remove();
+  const {block,index}=entry;
+  const fraction=(index+.5)/(isSide()?block.height:block.width);
+  const marker=document.createElement("span");
+  marker.className="time-marker";
+  marker.style[isSide()?"top":"left"]=fraction*100+"%";
+  marker.setAttribute("aria-hidden","true");
+  block.node.append(marker);
+  if(!keepTrackSelection)setTrackSelection(entry,keepCoordinate);
+  else{
+    clearCoordinateMatch();
+    drawBoatTrack();
+  }
+  centerOnPing(block,fraction,center);
+}
+const pingGapThreshold=()=>Number(byId("ping-gap-threshold").value);
+const pingGapDuration=(a,b)=>Math.round((b[2]-a[2])*1000);
+function findPingGaps(threshold=pingGapThreshold()){
+  const gaps=[];
+  for(let channel=0;channel<(isSide()?2:1);channel++){
+    const entries=[];
+    for(const block of blocks){
+      (pingGroups(block)?.[channel]??[]).forEach((ping,index)=>{
+        if(Number.isFinite(ping?.[2]))entries.push({ping,index,block,channel});
+      });
+    }
+    entries.sort((a,b)=>a.ping[2]-b.ping[2]);
+    for(let i=1;i<entries.length;i++){
+      const before=entries[i-1], after=entries[i];
+      const milliseconds=pingGapDuration(before.ping,after.ping);
+      if(milliseconds>threshold)gaps.push({before,after,milliseconds});
+    }
+  }
+  return gaps.sort((a,b)=>a.before.ping[2]-b.before.ping[2]||a.after.channel-b.after.channel);
+}
+function showPingGaps(){
+  const threshold=pingGapThreshold(), gaps=findPingGaps(threshold), list=byId("ping-gap-list");
+  const thresholdText=(threshold/1000).toLocaleString("de-DE")+" s";
+  byId("ping-gap-summary").textContent="Pingabstände über "+thresholdText+" ("+gaps.length+")";
+  strips.querySelectorAll(".ping-gap-marker").forEach(marker=>marker.remove());
+  list.replaceChildren();
+  if(!gaps.length){
+    const empty=document.createElement("li");
+    empty.textContent="In den exportierten Pings dieser Ansicht liegt kein Abstand über "+thresholdText+" vor.";
+    list.append(empty);
+    return;
+  }
+  const introduction=document.createElement("li");
+  introduction.textContent="Orange Linien markieren den jeweils nächsten vorhandenen Ping nach dem Abstand.";
+  if(gaps.length>100)introduction.textContent+=" Die Liste zeigt die 100 längsten Abstände.";
+  list.append(introduction);
+  const listed=new Set(gaps.length>100?[...gaps].sort((a,b)=>b.milliseconds-a.milliseconds).slice(0,100):gaps);
+  for(const gap of gaps){
+    const {before,after,milliseconds}=gap;
+    const {block,index,channel,ping}=after;
+    const marker=document.createElement("span");
+    marker.className="ping-gap-marker";
+    marker.setAttribute("aria-hidden","true");
+    if(isSide()){
+      marker.style.left=channel===0?"0":"50%";
+      marker.style.top=(index+.5)/block.height*100+"%";
+    }else marker.style.left=(index+.5)/block.width*100+"%";
+    block.node.append(marker);
+    if(!listed.has(gap))continue;
+    const item=document.createElement("li");
+    const side=isSide()?(channel===0?"Backbord · ":"Steuerbord · "):"";
+    item.append(findingButton(side+relativeTime(before.ping)+" bis "+relativeTime(ping)+" seit Start · "+
+      seconds(milliseconds/1000),()=>{
+      clearTimeSearch();
+      setComparison(ping);
+      highlightPing(after);
+    }));
+    list.append(item);
+  }
+}
+byId("ping-gap-threshold").onchange=()=>{
+  showPingGaps();
+  renderPassPreviews();
+  rememberView();
+};
+function colorizeSonar(colors,side,settings,palette,firstRow=0){
+  const {data:p,width}=colors, [mix,gain,shift,gamma]=settings;
+  const table=Array.from({length:256},(_,value)=>{
+    const linear=Math.max(0,Math.min(1,((value-105)*gain/100+105+shift)/255));
+    return palette[Math.round(255*Math.pow(linear,100/gamma))];
+  });
+  for(let i=0;i<p.length;i+=4){
+    const light=Math.round((p[i]*(100-mix)+p[i+1]*mix)/100);
+    const x=(i/4)%width, y=firstRow+Math.floor(i/4/width);
+    const color=p[i+2]===0?((Math.floor((x+y)/5)%2)?[34,39,45]:[27,32,38])
+      :side&&(x===width/2-1||x===width/2)?[241,187,115]:table[light];
+    p[i]=color[0];p[i+1]=color[1];p[i+2]=color[2];
+  }
+}
+function renderTile(block){
+  if(!block.tile||block.drawn===revision||block.pending===revision)return;
+  const version=revision, side=isSide(), modeAtLoad=mode;
+  block.pending=version;
+  const image=new Image();
+  image.onload=()=>{
+    if(version!==revision||!block.node.isConnected||block.pending!==version)return;
+    buffer.width=block.width;
+    buffer.height=block.height;
+    ink.drawImage(image,0,0);
+    const colors=ink.getImageData(0,0,block.width,block.height);
+    const palette=lut[byId("palette").value]??lut[modeAtLoad];
+    colorizeSonar(colors,side,settingValues(),palette);
+    ink.putImageData(colors,0,0);
+    const canvas=block.node.querySelector("canvas")||document.createElement("canvas");
+    canvas.width=block.width;
+    const sourceTop=side?0:depthStart()/config.depthMax*block.height;
+    const sourceHeight=side?block.height:depthSpan()/config.depthMax*block.height;
+    canvas.height=Math.max(1,Math.round(sourceHeight));
+    const pen=canvas.getContext("2d");
+    pen.drawImage(buffer,0,sourceTop,block.width,sourceHeight,0,0,canvas.width,canvas.height);
+    block.cropKey=side?null:depthKey();
+    if(!canvas.parentNode)block.node.append(canvas);
+    block.drawn=version;
+    block.pending=-1;
+    paintMarker();
+  };
+  image.onerror=()=>{
+    if(version===revision)byId("status").textContent="Ein Bildabschnitt konnte nicht gelesen werden.";
+  };
+  image.src=block.tile.textContent;
+}
+function visiblePingRange(clips){
+  let first=null,last=null;
+  for(const {block,from,to} of clips){
+    for(const group of pingGroups(block)??[]){
+      for(let index=from;index<to;index++){
+        const ping=group[index];
+        if(!Number.isFinite(ping?.[2]))continue;
+        if(!first||ping[2]<first[2])first=ping;
+        if(!last||ping[2]>last[2])last=ping;
+      }
+    }
+  }
+  return {first,last};
+}
+function setVisibleTime(clips){
+  const {first,last}=visiblePingRange(clips);
+  const period=byId("period"), utc=byId("visible-utc");
+  const relative=first?"Sichtbar: "+relativeTime(first)+(first===last?"":" bis "+relativeTime(last))+" seit Start":"Keine Pings im sichtbaren Ausschnitt";
+  const absolute=first?"Aufnahmezeit: "+absoluteTime(first)+(first===last?"":" bis "+absoluteTime(last)):"";
+  if(period.textContent!==relative)period.textContent=relative;
+  if(utc.textContent!==absolute)utc.textContent=absolute;
+  utc.hidden=!absolute;
+}
+function updateVisible(){
+  scheduled=false;
+  paintRuler();
+  const side=isSide(), box=viewport.getBoundingClientRect();
+  const start=side?box.top:box.left, end=start+(side?viewport.clientHeight:viewport.clientWidth);
+  const margin=(end-start)/2;
+  const visible=[];
+  for(const block of blocks){
+    const rect=block.node.getBoundingClientRect();
+    const first=side?rect.top:rect.left, last=side?rect.bottom:rect.right;
+    if(last>start-margin&&first<end+margin)renderTile(block);
+    else if(block.tile){
+      block.node.querySelector("canvas")?.remove();
+      block.drawn=-1;
+      block.pending=-1;
+    }
+    if(last>start&&first<end){
+      const count=side?block.height:block.width;
+      const from=Math.max(0,Math.floor((start-first)/(last-first)*count));
+      const to=Math.min(count,Math.ceil((end-first)/(last-first)*count));
+      visible.push({block,from,to});
+    }
+  }
+  setVisibleTime(visible);
+  if(!visible.length)return;
+  pos.value=visible[0].block.index;
+}
+function schedule(){
+  if(!scheduled){
+    scheduled=true;
+    requestAnimationFrame(updateVisible);
+  }
+}
+function refresh(){
+  revision++;
+  if(!isSide()){
+    const key=depthKey();
+    for(const block of blocks){
+      if(block.cropKey!==key)block.node.querySelector("canvas")?.remove();
+    }
+  }
+  updateImageLabels();
+  drawAxes();
+  paintMarker();
+  schedule();
+  renderPassPreviews();
+  renderModeComparison();
+}
+
+function switchMode(next,section){
+  if(mode===next)return;
+  clearTimeSearch();
+  storeModeSettings();
+  measurementsByMode.set(mode,{points:measurePoints.map(point=>anchorForPoint(point,point.preview)),ground:activeGround()});
+  mode=next;
+  loadImageSettings();
+  byId("status").textContent="";
+  document.querySelectorAll("[data-mode]").forEach(el=>el.setAttribute("aria-pressed",String(el.dataset.mode===mode)));
+  buildTrack(section);
+  const saved=measurementsByMode.get(mode);
+  const points=measuring?(saved?.points??[]).map(anchor=>resolveFinding({...anchor,mode})).filter(Boolean):[];
+  setMeasurement(measuring,points,saved?.ground);
+}
+function compareMode(next){
+  if(mode===next)return;
+  switchMode(next,Number(pos.value));
+  if(!comparisonAnchor)return;
+  const anchor=comparisonAnchor.ping, output=byId("comparison-result");
+  const source=modeName(comparisonAnchor.mode)+" · Ping "+anchor[3];
+  const {nearest,time,basis}=comparisonMatch(anchor,blocks);
+  if(!nearest){
+    output.textContent="Vergleichszeit von "+source+" liegt außerhalb der Pings in "+modeName(mode)+".";
+    return;
+  }
+  output.textContent=source+" → "+modeName(mode)+" · Ping "+nearest.ping[3]+" · "+comparisonOffset(nearest,time)+" ("+basis+")";
+  highlightPing(nearest,false);
+}
+function comparisonMatch(anchor,tiles){
+  const relativeMs=ping=>Math.round(ping[2]*1000);
+  let target=anchor[7];
+  let match=Number.isFinite(target)?findNearestPing(target,ping=>ping[7],tiles):null;
+  let basis="RSD-Uhrzeit";
+  if(!match?.nearest||target<match.first||target>match.last){
+    target=relativeMs(anchor);
+    match=findNearestPing(target,relativeMs,tiles);
+    basis="Zeit seit Aufnahmestart";
+  }
+  return {nearest:target>=match.first&&target<=match.last?match.nearest:null,time:target,basis};
+}
+function comparisonOffset(nearest,target){
+  return nearest.distance===0?"gleicher Zeitstempel":
+    seconds(nearest.distance/1000)+(nearest.time<target?" früher":" später");
+}
+document.querySelectorAll("[data-mode]").forEach(button=>button.onclick=()=>compareMode(button.dataset.mode));
+pos.oninput=()=>{clearComparison();jumpTo(Number(pos.value));};
+viewport.addEventListener("scroll",schedule,{passive:true});
+viewport.addEventListener("wheel",event=>{
+  if(isSide()||event.ctrlKey||Math.abs(event.deltaX)>=Math.abs(event.deltaY))return;
+  const units=event.deltaMode===1?16:event.deltaMode===2?viewport.clientWidth:1;
+  viewport.scrollLeft+=event.deltaY*units;
+  event.preventDefault();
+},{passive:false});
+new ResizeObserver(()=>{resizeStrips();drawAxes();schedule();}).observe(viewport);
+byId("zoom").oninput=()=>{
+  const oldSize=isSide()?viewport.scrollHeight:viewport.scrollWidth;
+  const oldPosition=isSide()?viewport.scrollTop:viewport.scrollLeft;
+  resizeStrips();
+  if(isSide())viewport.scrollTop=oldPosition*viewport.scrollHeight/Math.max(1,oldSize);
+  else viewport.scrollLeft=oldPosition*viewport.scrollWidth/Math.max(1,oldSize);
+  schedule();
+};
+byId("palette").oninput=refresh;
+byId("depth-start").oninput=refresh;
+byId("range").oninput=()=>{
+  setDepthWindow(depthSpan(),depthStart());
+  refresh();
+};
+adjustment.forEach(el=>el.oninput=()=>{
+  byId("profile").value="manual";
+  refresh();
+});
+byId("profile").onchange=()=>{
+  const values=profiles[byId("profile").value];
+  if(values)adjustment.forEach((el,i)=>el.value=values[i]);
+  refresh();
+};
+byId("show-grid").onchange=event=>{byId("grid").hidden=!event.target.checked;};
+byId("reset").onclick=()=>{
+  imageSettings.delete(mode);
+  loadImageSettings();
+  refresh();
+  rememberView();
+};
+const viewControls=new Set(["zoom","palette","range","depth-start","profile","show-grid","timezone","track-depth",
+                            ...adjustment.map(field=>field.id)]);
+function rememberViewControl(event){
+  if(viewControls.has(event.target.id))rememberView();
+}
+document.querySelector("main").addEventListener("input",rememberViewControl);
+document.querySelector("main").addEventListener("change",rememberViewControl);
+function hitTest(block,x,y,side,range,span,top=0){
+  const metadata=pingGroups(block);
+  if(!metadata||x<0||x>=1||y<0||y>=1)return null;
+  if(side){
+    const column=Math.floor(x*block.width);
+    const half=(block.width-2)/2;
+    if(column===half||column===half+1)return null;
+    const port=column<half;
+    const meter=(port?half-column-0.5:column-half-1.5)/half*range;
+    const ping=metadata[port?0:1][Math.floor(y*block.height)];
+    if(!ping||meter<ping[4]||meter>=ping[5])return null;
+    return {ping,meter,side:port?"Backbord":"Steuerbord",channel:port?0:1};
+  }
+  const meter=top+y*span;
+  const ping=metadata[0][Math.floor(x*block.width)];
+  if(!ping||meter<ping[4]||meter>=ping[5])return null;
+  return {ping,meter,side:null,channel:0};
+}
+function pingGroups(block){
+  return block.gps ? (block.metadata??=JSON.parse(block.gps.textContent)) : null;
+}
+const meters=n=>n.toLocaleString("de-DE",{minimumFractionDigits:1,maximumFractionDigits:1})+" m";
+const seconds=n=>n.toLocaleString("de-DE",{minimumFractionDigits:3,maximumFractionDigits:3})+" s";
+const hasGPS=ping=>Number.isFinite(ping?.[0])&&Number.isFinite(ping?.[1]);
+const coordinates=ping=>ping.slice(0,2).map(n=>n.toFixed(7)).join(", ");
+const clockFormats=new Map();
+function formatUtc(utc){
+  const timeZone=byId("timezone").value;
+  if(!clockFormats.has(timeZone)){
+    clockFormats.set(timeZone,new Intl.DateTimeFormat("de-DE",{
+      timeZone,timeZoneName:"short",year:"numeric",month:"2-digit",day:"2-digit",
+      hour:"2-digit",minute:"2-digit",second:"2-digit",fractionalSecondDigits:3
+    }));
+  }
+  return clockFormats.get(timeZone).format(utc);
+}
+const absoluteTime=ping=>Number.isFinite(ping[7])?formatUtc(ping[7]):"Aufnahmeuhrzeit fehlt";
+
+function trackDistance(a,b){
+  const rad=Math.PI/180;
+  const h=Math.sin((b[0]-a[0])*rad/2)**2+
+    Math.cos(a[0]*rad)*Math.cos(b[0]*rad)*Math.sin((b[1]-a[1])*rad/2)**2;
+  return 12742017.6*Math.asin(Math.sqrt(Math.min(1,h)));
+}
+function trackLeg(a,b){
+  const elapsed=b[2]-a[2];
+  if(!hasGPS(a)||!hasGPS(b)||elapsed<0||elapsed>2)return null;
+  const distance=trackDistance(a,b);
+  // Duplicate millisecond timestamps quantise GPS to whole semicircles (~1 cm);
+  // connect up to and including 5 cm. Such legs must never feed a speed division.
+  return distance<=(elapsed===0?.05:Math.max(3,15*elapsed))?distance:null;
+}
+function alongTrack(a,b){
+  if(sameMeasurementPing(a,b))return {distance:0};
+  const order=(p,q)=>p[2]-q[2]||p[3]-q[3];
+  const [first,last]=[a,b].sort((p,q)=>order(p.ping,q.ping));
+  if(last.ping[2]-first.ping[2]>30)return {reason:"Pingabstand über 30 s"};
+  if(!hasGPS(first.ping)||!hasGPS(last.ping))return {reason:"Bootsposition an A oder B fehlt"};
+  const start=Math.min(a.block.index,b.block.index), end=Math.max(a.block.index,b.block.index);
+  const interior=Array.from({length:end-start+1},(_,i)=>blockForMode("side",start+i))
+    .flatMap(block=>block?pingGroups(block)?.[a.channel]??[]:[])
+    .filter(p=>p&&order(p,first.ping)>0&&order(p,last.ping)<0)
+    .sort(order);
+  return assessSideTrack([first.ping,...interior,last.ping]);
+}
+function assessSideTrack(pings){
+  const first=pings[0], last=pings.at(-1), chord=trackDistance(first,last);
+  let total=0, previous=first;
+  for(const ping of pings.slice(1)){
+    if(!hasGPS(ping))return {reason:"GPS-Lücke zwischen A und B"};
+    if(ping[2]-previous[2]>2)return {reason:"Pinglücke über 2 s zwischen A und B"};
+    const distance=trackLeg(previous,ping);
+    if(distance===null)return {reason:"Positionssprung zwischen A und B"};
+    total+=distance;
+    previous=ping;
+  }
+  if(chord===0)return {reason:"Keine GPS-Verschiebung zwischen A und B"};
+  if(chord<.5)return {reason:"GPS-Verschiebung unter 0,5 m"};
+  const project=localProjection(first);
+  const [east,north]=project(last), span=Math.hypot(east,north);
+  const positions=pings.map(project);
+  const corridor=Math.max(.5,chord*.08);
+  const offLine=positions.some(([e,n])=>Math.abs(e*north-n*east)/span>corridor);
+  const maxAngle=Math.cos(15*Math.PI/180);
+  function changesDirection(points,sign){
+    let [baseEast,baseNorth]=points[0];
+    for(const [e,n] of points){
+      const stepEast=e-baseEast, stepNorth=n-baseNorth;
+      const step=Math.hypot(stepEast,stepNorth);
+      if(step<3)continue;
+      if(sign*(stepEast*east+stepNorth*north)<step*span*maxAngle)return true;
+      [baseEast,baseNorth]=[e,n];
+    }
+    return false;
+  }
+  if(total>chord*1.25+1||offLine||changesDirection(positions,1)||changesDirection(positions.reverse(),-1)){
+    return {reason:"Bootsspur zwischen A und B zu kurvig oder unruhig"};
+  }
+  return {distance:chord};
+}
+function flatGroundRange(point,height=point.ping[6]){
+  return Number.isFinite(height)&&height>0&&point.meter>height?Math.sqrt((point.meter-height)*(point.meter+height)):null;
+}
+function paintRuler(){
+  const ruler=byId("ruler");
+  ruler.style.width=viewport.clientWidth+"px";
+  ruler.style.height=viewport.clientHeight+"px";
+  ruler.hidden=!measuring;
+  if(!measuring)return;
+  const origin=viewport.getBoundingClientRect();
+  const positions=measurePoints.map(point=>{
+    const rect=point.block.node.getBoundingClientRect();
+    const y=isSide()?point.y:depthFraction(point.meter);
+    return y>=0&&y<1?[rect.left-origin.left+point.x*rect.width,rect.top-origin.top+y*rect.height]:null;
+  });
+  ruler.querySelectorAll("span").forEach((label,i)=>{
+    const point=positions[i];
+    label.hidden=!point;
+    if(point){label.style.left=point[0]+"px";label.style.top=point[1]+"px";}
+  });
+  const line=ruler.querySelector("i");
+  const [a,b]=positions;
+  const guide=ruler.querySelector("b");
+  guide.hidden=!(a&&isSide()&&byId("measure-shadow").checked);
+  if(!guide.hidden)guide.style.top=a[1]+"px";
+  line.hidden=!(a&&b);
+  if(a&&b){
+    const dx=b[0]-a[0], dy=b[1]-a[1];
+    line.style.left=a[0]+"px";
+    line.style.top=a[1]+"px";
+    line.style.width=Math.hypot(dx,dy)+"px";
+    line.style.transform="rotate("+Math.atan2(dy,dx)+"rad)";
+  }
+}
+function updateMeasurement(){
+  byId("measurement").hidden=!measuring;
+  const result=byId("measure-result");
+  const [a,b]=measurePoints;
+  const sidePair=Boolean(b&&isSide()&&a.channel===b.channel);
+  const ground=activeGround(), manual=sidePair&&ground.source==="manual";
+  byId("shadow-field").hidden=!isSide();
+  byId("shadow-instructions").hidden=!ground.shadow;
+  byId("ground-fields").hidden=!sidePair;
+  byId("height-a-field").hidden=!manual;
+  byId("height-b-field").hidden=!manual||sameMeasurementPing(a,b);
+  byId("height-a-label").textContent=sameMeasurementPing(a,b)?"Geberhöhe A/B (m)":"Geberhöhe A (m)";
+  byId("copy-measurement").hidden=!b;
+  byId("save-measurement").hidden=!b;
+  const canSave=b&&validMeasurementGround(a,b,ground,sidePair);
+  byId("save-measurement").disabled=!canSave;
+  byId("copy-measurement").disabled=Boolean(ground.shadow&&!canSave);
+  byId("measure-copy-status").textContent="";
+  if(!b){result.textContent=a?"Punkt B im Sonarbild anklicken.":"Punkt A im Sonarbild anklicken.";return;}
+  result.textContent=measurementText(a,b,mode,ground);
+}
+function sameMeasurementPing(a,b){
+  return Boolean(a&&b&&a.channel===b.channel&&a.ping[3]===b.ping[3]&&a.ping[2]===b.ping[2]);
+}
+function activeGround(){
+  const source=byId("ground-source").value;
+  const ground={source};
+  if(isSide()&&byId("measure-shadow").checked)ground.shadow=true;
+  if(source!=="manual")return ground;
+  const a=byId("height-a").valueAsNumber, b=byId("height-b").valueAsNumber;
+  ground.a=Number.isFinite(a)?a:null;
+  ground.b=sameMeasurementPing(...measurePoints)?ground.a:Number.isFinite(b)?b:null;
+  return ground;
+}
+function showGround(ground){
+  byId("measure-shadow").checked=ground.shadow===true;
+  byId("ground-source").value=ground.source;
+  byId("height-a").value=ground.a??"";
+  byId("height-b").value=ground.b??"";
+}
+function manualGroundFits(a,b,ground){
+  return Number.isFinite(ground.a)&&Number.isFinite(ground.b)&&
+    flatGroundRange(a,ground.a)!==null&&flatGroundRange(b,ground.b)!==null;
+}
+function shadowEstimate(a,b,ground){
+  if(!sameMeasurementPing(a,b))return {reason:"A und B in derselben Ping-Zeile auf derselben Sonarseite wählen."};
+  if(b.meter<=a.meter)return {reason:"B muss weiter von der Mittellinie entfernt liegen als A."};
+  if(ground.source==="none")return {reason:"Für die Schattenmessung eine Geberhöhe über Grund wählen."};
+  const height=ground.source==="manual"?ground.a:recordedDepth(a.ping);
+  const near=flatGroundRange(a,height), far=flatGroundRange(b,height);
+  if(near===null||far===null){
+    return {reason:"Die Geberhöhe über Grund muss größer als null und kleiner als die Schrägentfernung zu A sein."};
+  }
+  const length=far-near;
+  return {height,length,objectHeight:height*length/far};
+}
+function validMeasurementGround(a,b,ground,sidePair){
+  if(ground.shadow)return !shadowEstimate(a,b,ground).reason;
+  return !sidePair||ground.source!=="manual"||manualGroundFits(a,b,ground);
+}
+function estimateAcross(a,b,ground){
+  if(ground.source==="none")return {};
+  const heightA=ground.source==="manual"?ground.a:a.ping[6];
+  const heightB=ground.source==="manual"?ground.b:b.ping[6];
+  const groundA=flatGroundRange(a,heightA), groundB=flatGroundRange(b,heightB);
+  return {heightA,heightB,across:groundA!==null&&groundB!==null?Math.abs(groundB-groundA):undefined};
+}
+function measurementText(a,b,viewMode,ground=defaultGround){
+  if(viewMode==="side"&&ground.shadow){
+    const {height,length,objectHeight,reason}=shadowEstimate(a,b,ground);
+    if(reason)return "Schattenmessung · "+reason;
+    const basis=ground.source==="manual"?"Geberhöhe manuell":"RSD-Pingtiefe als Näherung";
+    return "Objekthöhe über Grund (geschätzt) "+meters(objectHeight)+" · Schattenlänge am ebenen Grund "+meters(length)+
+      " · "+basis+" "+meters(height);
+  }
+  const values=["A–B", "Pingabstand "+seconds(Math.abs(b.ping[2]-a.ping[2]))];
+  if(viewMode==="side"&&a.channel!==b.channel){
+    values.push("Für ein metrisches Maß beide Punkte auf derselben Sonarseite wählen.");
+  }else if(viewMode==="side"){
+    values.push("Differenz der Schrägentfernungen "+meters(Math.abs(b.meter-a.meter)));
+    const {distance:along,reason}=alongTrack(a,b);
+    values.push(reason?"Entlangmaß fehlt ("+reason+")":"Entlang der Fahrt (GPS-Schätzung) "+meters(along));
+    if(ground.source==="none"){
+      values.push("Ohne Grundmodell");
+      return values.join(" · ");
+    }
+    const {heightA,heightB,across}=estimateAcross(a,b,ground);
+    if(across!==undefined){
+      const heightText=n=>n.toLocaleString("de-DE",{maximumFractionDigits:3})+" m";
+      const basis=ground.source==="manual"?"Geberhöhe manuell A "+heightText(heightA)+", B "+heightText(heightB):
+        "Pingtiefen als Näherung";
+      const acrossLabel=along===undefined?"Differenz der Grundabstände (ebener Grund, Schätzung) ":
+        "Quer am ebenen Grund (Schätzung) ";
+      values.push(acrossLabel+meters(across)+" aus "+basis);
+      if(along!==undefined)values.push("A–B am ebenen Grund (geschätzt) "+meters(Math.hypot(across,along)));
+    }else if(ground.source==="manual"){
+      values.push("Für das Quermaß muss jede Geberhöhe größer als null und kleiner als die Schrägentfernung sein.");
+    }else{
+      values.push("Quermaß mit diesen Pingtiefen nicht ableitbar.");
+    }
+  }else{
+    values.push("Vertikaler Bildabstand "+meters(Math.abs(b.meter-a.meter)));
+  }
+  return values.join(" · ");
+}
+function setMeasurement(enabled,points=[],ground=defaultGround){
+  measuring=enabled;
+  measurePoints=points;
+  showGround(ground);
+  byId("measure").setAttribute("aria-pressed",String(measuring));
+  updateMeasurement();
+  paintRuler();
+}
+["ground-source","height-a","height-b"].map(byId).forEach(field=>field.oninput=updateMeasurement);
+byId("measure-shadow").oninput=()=>{
+  updateMeasurement();
+  paintRuler();
+};
+byId("measure").onclick=()=>{
+  measurementsByMode.clear();
+  setMeasurement(!measuring);
+};
+function pingRecord(ping){
+  return [
+    "Ping "+ping[3],
+    Number.isFinite(ping[7])?"UTC "+new Date(ping[7]).toISOString():"Aufnahmeuhrzeit fehlt",
+    hasGPS(ping)?"Aufgezeichnete Bootsposition "+coordinates(ping):"Keine Bootsposition gespeichert",
+    recordedDepthText(ping)
+  ].join(" · ");
+}
+function recordedDepthText(ping){
+  const depth=recordedDepth(ping);
+  return depth!==null?"Aufgezeichnete Tiefe am Boot "+meters(depth):
+    "Keine Tiefe am Boot aufgezeichnet";
+}
+function recordedDepth(ping){
+  return Number.isFinite(ping?.[6])&&ping[6]>0?ping[6]:null;
+}
+async function copyRecord(text,status,isCurrent=()=>true){
+  try{
+    await navigator.clipboard.writeText(text);
+    if(isCurrent())status.textContent="Kopiert";
+  }catch{
+    if(isCurrent())status.textContent=text;
+  }
+}
+byId("copy-measurement").onclick=()=>{
+  const [a,b]=measurePoints;
+  if(!b||byId("copy-measurement").disabled)return;
+  copyRecord([document.title,modeName(mode),measurementText(a,b,mode,activeGround()),describePoint(a,"A"),describePoint(b,"B")].join(" | "),
+             byId("measure-copy-status"));
+};
+function describePoint(point,name){
+  return (name?name+" · ":"")+relativeTime(point.ping)+" seit Start · "+pingRecord(point.ping)+" · "+
+    (point.side?point.side+" · "+meters(point.meter)+" Schrägentfernung":meters(point.meter)+" Tiefe im Bild");
+}
+function paintMarker(){
+  if(!selectedPoint)return;
+  const {block,x,y,meter}=selectedPoint;
+  const depthScreen=isSide()?y:depthFraction(meter);
+  let marker=block.node.querySelector(".ping-marker");
+  if(depthScreen<0||depthScreen>=1){marker?.remove();return;}
+  if(!marker){
+    marker=document.createElement("span");
+    marker.className="ping-marker";
+    marker.setAttribute("aria-hidden","true");
+    block.node.append(marker);
+  }
+  marker.style.left=x*100+"%";
+  marker.style.top=depthScreen*100+"%";
+}
+function selectPing(event,block){
+  if(event.target.tagName!=="CANVAS"||(!isSide()&&block.cropKey!==depthKey()))return;
+  const rect=event.target.getBoundingClientRect();
+  const x=(event.clientX-rect.left)/rect.width;
+  let y=(event.clientY-rect.top)/rect.height;
+  const [start,end]=measurePoints;
+  if(measuring&&isSide()&&byId("measure-shadow").checked&&start?.block===block&&!end&&
+     Math.abs(y-start.y)*rect.height<=8)y=start.y;
+  const hit=hitTest(block,x,y,isSide(),config.sideMax,depthSpan(),depthStart());
+  const point=hit?{block,x,y,...hit}:null;
+  if(point)point.preview=previewPoint(point);
+  if(point&&measuring){
+    if(measurePoints.length===2){
+      const {source,shadow}=activeGround();
+      measurePoints=[];
+      if(source==="manual")showGround({source,shadow});
+    }
+    measurePoints.push(point);
+    updateMeasurement();
+    paintRuler();
+  }
+  showPoint(point,block);
+}
+function showPoint(point,block){
+  selectedPoint?.block.node.querySelector(".ping-marker")?.remove();
+  selectedPoint=null;
+  byId("point").hidden=false;
+  byId("point-coords").hidden=true;
+  byId("point-clock").hidden=true;
+  byId("target-estimate").hidden=!point?.side;
+  targetFindingId=null;
+  byId("target-save-existing").hidden=true;
+  byId("target-height").value="";
+  targetUsesPingDepth=false;
+  clearTargetEstimate();
+  const waterDepth=byId("point-water-depth");
+  waterDepth.hidden=true;
+  byId("copy-status").textContent="";
+  byId("point-copy-status").textContent="";
+  if(!point){
+    byId("point-info").textContent=block.gps?"An dieser Stelle liegt kein aufgezeichneter Messwert.":"Dieser Export enthält noch keine GPS-Zuordnung.";
+    return;
+  }
+  const {ping,meter,side}=point;
+  clearTimeSearch();
+  setComparison(ping);
+  selectedPoint=point;
+  if(!measuring)paintMarker();
+  const position=side?side+" · "+meters(meter)+" Schrägentfernung":meters(meter)+" Tiefe im Bild";
+  byId("point-info").textContent=relativeTime(ping)+" seit Start · Ping "+ping[3]+" · "+position+
+    (hasGPS(ping)?"":" · Keine Bootsposition gespeichert.");
+  byId("point-time").textContent=absoluteTime(ping);
+  byId("point-clock").hidden=false;
+  byId("zoom-depth-point").hidden=isSide();
+  byId("point-coords").hidden=!hasGPS(ping);
+  byId("coordinates").value=hasGPS(ping)?coordinates(ping):"";
+  waterDepth.textContent=recordedDepthText(ping);
+  waterDepth.hidden=false;
+  byId("target-use-depth").disabled=recordedDepth(ping)===null;
+  const index=Math.floor(isSide()?point.y*block.height:point.x*block.width);
+  setTrackSelection({block,index,channel:point.channel,ping});
+}
+byId("timezone").onchange=()=>{
+  if(selectedPoint)byId("point-time").textContent=absoluteTime(selectedPoint.ping);
+  setDefaultSearchDate();
+  byId("time-result").textContent="";
+  updateTrackLabel();
+  renderPassPreviews();
+  renderModeComparison();
+  schedule();
+};
+byId("copy-point").onclick=()=>{
+  const ping=selectedPoint?.ping;
+  if(!ping)return;
+  const record=[document.title,byId("point-info").textContent,pingRecord(ping)].join(" | ");
+  copyRecord(record,byId("point-copy-status"));
+};
+byId("zoom-depth-point").onclick=()=>{
+  if(!selectedPoint||isSide())return;
+  const choices=Array.from(byId("range").options,el=>Number(el.value)).sort((a,b)=>a-b);
+  const span=choices.filter(value=>value<=depthSpan()*.6).pop()??choices[0];
+  setDepthWindow(span,selectedPoint.meter-span/2);
+  refresh();
+  rememberView();
+};
+byId("copy-coordinates").onclick=async()=>{
+  const field=byId("coordinates");
+  try{
+    await navigator.clipboard.writeText(field.value);
+    byId("copy-status").textContent="Kopiert";
+  }catch{
+    field.focus();
+    field.select();
+    byId("copy-status").textContent="Mit ⌘C oder Strg+C kopieren";
+  }
+};
+
+// Keep the anchor independent of the screen zoom and tie portable files to a single RSD.
+const storageKey="sonar-fundstellen:"+config.recordingId;
+const findings=new Map();
+let findingsFileSaved=false;
+const inactiveBlocks=new Map();
+let findingDraft=null, measurementDraft=null;
+function blockForMode(viewMode,section){
+  if(viewMode===mode){
+    const active=blocks.find(block=>block.index===section);
+    if(active)return active;
+  }
+  const suffix=viewMode+"-"+String(section).padStart(2,"0");
+  if(inactiveBlocks.has(suffix))return inactiveBlocks.get(suffix);
+  const tile=byId(suffix), gps=byId("gps-"+suffix);
+  if(!tile||!gps)return null;
+  const [width,height]=dimensions(tile);
+  const block={index:section,width,height,gps,tile};
+  inactiveBlocks.set(suffix,block);
+  return block;
+}
+function resolveFinding(finding){
+  if(!finding||!config.modes.includes(finding.mode)||
+     !Number.isInteger(finding.section)||finding.section<0||finding.section>Number(pos.max)||
+     ![finding.x,finding.y].every(n=>Number.isFinite(n)&&n>=0&&n<1))return null;
+  const block=blockForMode(finding.mode,finding.section);
+  if(!block)return null;
+  const hit=hitTest(block,finding.x,finding.y,finding.mode==="side",config.sideMax,config.depthMax);
+  return hit&&hit.ping[3]===finding.sequence&&hit.channel===finding.channel?
+    {...hit,block,x:finding.x,y:finding.y,preview:finding.preview}:null;
+}
+const MAX_PREVIEW_LENGTH=450000;
+function previewTicks(start,end,step){
+  const marks=[];
+  for(let i=Math.ceil(start/step);i*step<=end;i++)marks.push(i*step);
+  return marks;
+}
+function previewStep(metersPerPixel,pixelsPerLabel){
+  const target=metersPerPixel*pixelsPerLabel;
+  const magnitude=10**Math.floor(Math.log10(target));
+  return [1,2,5,10].find(factor=>factor*magnitude>=target)*magnitude;
+}
+function drawPreviewScale(pen,source,crop,box,side){
+  const {left,top,width,height}=crop;
+  const {x,y}=box;
+  const axisText=value=>value.toLocaleString("de-DE",{maximumFractionDigits:2});
+  pen.fillStyle="#c7d5df";
+  pen.strokeStyle="#667a89";
+  pen.lineWidth=1;
+  pen.font="11px system-ui";
+  if(side){
+    const half=(source.width-2)/2, factor=config.sideMax/half;
+    const step=previewStep(factor,56), baseline=y+height;
+    const toX=meter=>(meter<0?half:half+2)+meter/factor;
+    const toMeter=column=>column<half?(column-half)*factor:Math.max(0,column-half-2)*factor;
+    const marks=[
+      ...previewTicks((left-half)*factor,Math.min(0,(left+width-half)*factor),step).filter(meter=>meter<0),
+      ...previewTicks(Math.max(0,(left-half-2)*factor),(left+width-half-2)*factor,step).filter(meter=>meter>0)
+    ];
+    if(left<=half+1&&left+width>=half+1)marks.push(0);
+    pen.textAlign="center";
+    for(const meter of marks){
+      const position=x+(meter===0?half+1:toX(meter))-left;
+      pen.fillRect(position,baseline,1,5);
+      pen.fillText(meter>0?"+"+axisText(meter):axisText(meter),position,baseline+18);
+    }
+    pen.textAlign="left";
+    const bounds=marks.length<2?" · "+axisText(toMeter(left))+" bis "+axisText(toMeter(left+width)):"";
+    pen.fillText("Schrägentfernung (m) · BB − / StB +"+bounds,12,baseline+35);
+  }else{
+    const factor=depthSpan()/source.height, from=depthStart()+top*factor, end=from+height*factor;
+    pen.textAlign="right";
+    for(const meter of previewTicks(from,end,previewStep(factor,24))){
+      const position=y+(meter-from)/factor;
+      pen.fillRect(x-5,position,5,1);
+      pen.fillText(axisText(meter),x-8,position+4);
+    }
+    pen.textAlign="left";
+    pen.fillText("Tiefe "+axisText(from)+"–"+axisText(end)+" m · jüngere Pings rechts",12,y+height+17);
+  }
+}
+function previewPoint(point){
+  const source=point.block.node.querySelector("canvas");
+  const side=isSide(), atDepth=side?point.y:depthFraction(point.meter);
+  if(!source?.width||!source.height||atDepth<0||atDepth>=1||(!side&&point.block.cropKey!==depthKey()))return null;
+  const preview=document.createElement("canvas");
+  const width=Math.min(source.width,320), height=Math.min(source.height,240);
+  const imageX=point.x*source.width, imageY=atDepth*source.height;
+  const left=Math.round(Math.max(0,Math.min(source.width-width,imageX-width/2)));
+  const top=Math.round(Math.max(0,Math.min(source.height-height,imageY-height/2)));
+  preview.width=Math.max(356,width+(side?36:62));
+  const x=side?Math.floor((preview.width-width)/2):Math.max(46,Math.floor((preview.width-width)/2));
+  const y=48;
+  preview.height=y+height+(side?42:25);
+  const pen=preview.getContext("2d");
+  pen.fillStyle="#0d171e";
+  pen.fillRect(0,0,preview.width,preview.height);
+  pen.fillStyle="#edf3f7";
+  pen.font="600 13px system-ui";
+  const measure=point.side?point.side+" "+meters(point.meter):meters(point.meter)+" Tiefe";
+  pen.fillText(modeName(mode)+" · Ping "+point.ping[3]+" · "+measure,12,19,preview.width-24);
+  pen.fillStyle="#c7d5df";
+  pen.font="11px system-ui";
+  const utc=Number.isFinite(point.ping[7])?new Date(point.ping[7]).toISOString().replace("T"," ").replace("Z"," UTC"):"Uhrzeit fehlt";
+  pen.fillText(relativeTime(point.ping)+" seit Start · "+utc,12,36,preview.width-24);
+  pen.drawImage(source,left,top,width,height,x,y,width,height);
+  drawPreviewScale(pen,source,{left,top,width,height},{x,y},side);
+  pen.save();
+  pen.beginPath();
+  pen.rect(x,y,width,height);
+  pen.clip();
+  pen.beginPath();
+  pen.arc(x+imageX-left,y+imageY-top,7,0,2*Math.PI);
+  pen.lineWidth=3;
+  pen.strokeStyle="#151a20";
+  pen.stroke();
+  pen.lineWidth=1.5;
+  pen.strokeStyle="#fff4bd";
+  pen.stroke();
+  pen.restore();
+  const data=preview.toDataURL("image/png");
+  if(data.length<=MAX_PREVIEW_LENGTH)return data;
+  // Keep the full frame and its scale while staying readable to older JSON imports.
+  const smaller=document.createElement("canvas");
+  smaller.width=Math.round(preview.width*.7);
+  smaller.height=Math.round(preview.height*.7);
+  smaller.getContext("2d").drawImage(preview,0,0,smaller.width,smaller.height);
+  return smaller.toDataURL("image/png");
+}
+function readFindings(text){
+  const data=JSON.parse(text);
+  if(![1,2,3,4,5,6,7].includes(data?.version)||data.recordingId!==config.recordingId||!Array.isArray(data.findings)){
+    throw new Error("Die Datei gehört zu einer anderen Aufnahme oder hat ein unbekanntes Format.");
+  }
+  const validated=new Map();
+  for(const entry of data.findings){
+    if(!resolveFinding(entry)||typeof entry.id!=="string"||!/^[a-f0-9]{32}$/.test(entry.id)||
+       typeof entry.name!=="string"||!entry.name.trim()||entry.name.length>100||
+       typeof entry.note!=="string"||entry.note.length>2000||
+       !validPreview(entry.preview)){
+      throw new Error("Mindestens eine Fundstelle passt nicht zu den Pings oder enthält ungültige Daten.");
+    }
+    if(validated.has(entry.id))throw new Error("Die Datei enthält doppelte Fundstellen-IDs.");
+    const {id,mode,name,note}=entry;
+    const previous=entry.measurementStart===undefined?[]:
+      [{id,label:"Messung 1",mode,start:entry.measurementStart,end:entry}];
+    const measurements=cleanMeasurements(data.version>=3?entry.measurements:previous,data.version);
+    const finding={id,mode,name,note,...cleanAnchor(entry,mode),measurements};
+    if(entry.reportedCoordinate!==undefined){
+      if(!validReportedCoordinate(entry.reportedCoordinate))throw new Error("Ungültige gemeldete Koordinate.");
+      finding.reportedCoordinate=entry.reportedCoordinate;
+    }
+    if(entry.targetEstimate!==undefined){
+      finding.targetEstimate=data.version===7?readTargetEstimate(entry.targetEstimate,resolveFinding(finding)):null;
+      if(!finding.targetEstimate)throw new Error("Ungültige Zielschätzung an einer Fundstelle.");
+    }
+    validated.set(id,finding);
+  }
+  return validated;
+}
+function cleanAnchor(anchor,viewMode){
+  if(!anchor||!validPreview(anchor.preview)||!resolveFinding({...anchor,mode:viewMode})){
+    throw new Error("Ein Messpunkt passt nicht zur Aufnahme.");
+  }
+  const {section,sequence,channel,x,y,preview}=anchor;
+  return {section,sequence,channel,x,y,preview};
+}
+function cleanMeasurements(measurements,version){
+  if(!Array.isArray(measurements))throw new Error("Die Messliste fehlt oder ist ungültig.");
+  const ids=new Set();
+  return measurements.map(item=>{
+    if(!item||typeof item.id!=="string"||!/^[a-f0-9]{32}$/.test(item.id)||ids.has(item.id)||
+       typeof item.label!=="string"||!item.label.trim()||item.label.length>100){
+      throw new Error("Eine Messung enthält eine ungültige Kennung oder Bezeichnung.");
+    }
+    ids.add(item.id);
+    const {id,label,mode}=item;
+    const start=cleanAnchor(item.start,mode), end=cleanAnchor(item.end,mode);
+    const measurement={id,label,mode,start,end};
+    if(item.ground!==undefined)measurement.ground=cleanGround(item.ground,measurement,version);
+    return measurement;
+  });
+}
+function cleanGround(ground,measurement,version){
+  if(!ground||measurement.mode!=="side"||!["ping","manual","none"].includes(ground.source)){
+    throw new Error("Unbekanntes Grundmodell in einer Messung.");
+  }
+  const clean={source:ground.source};
+  if(ground.shadow!==undefined){
+    if(version<6||ground.shadow!==true)throw new Error("Unbekanntes Grundmodell in einer Messung.");
+    clean.shadow=true;
+  }
+  if(!clean.shadow&&ground.source!=="manual")return clean;
+  const a=resolveFinding({...measurement.start,mode:measurement.mode});
+  const b=resolveFinding({...measurement.end,mode:measurement.mode});
+  if(ground.source==="manual"){
+    if(a.channel!==b.channel||!manualGroundFits(a,b,ground)||(sameMeasurementPing(a,b)&&ground.a!==ground.b)){
+      throw new Error("Die Geberhöhe passt nicht zu den Messpunkten.");
+    }
+    clean.a=ground.a;
+    clean.b=ground.b;
+  }
+  if(clean.shadow&&shadowEstimate(a,b,clean).reason)throw new Error("Die Schattenmessung passt nicht zu den Messpunkten.");
+  return clean;
+}
+function validPreview(preview){
+  return preview===null||(typeof preview==="string"&&preview.length<=MAX_PREVIEW_LENGTH&&
+    /^data:image\/png;base64,iVBORw0KGgo[A-Za-z0-9+/=]+$/.test(preview));
+}
+function serializeFindings(){
+  const entries=[...findings.values()];
+  const version=entries.some(finding=>finding.targetEstimate)?7:
+    entries.some(finding=>finding.measurements.some(measurement=>measurement.ground?.shadow))?6:5;
+  return JSON.stringify({version,recordingId:config.recordingId,findings:entries});
+}
+function keepFindings(message){
+  findingsFileSaved=false;
+  try{
+    localStorage.setItem(storageKey,serializeFindings());
+    byId("finding-status").textContent=message+" Browserkopie gespeichert. Für eine separate Datei JSON sichern.";
+  }catch{
+    byId("finding-status").textContent=message+" Browserkopie nicht verfügbar. Bitte die Liste als JSON sichern.";
+  }
+  renderFindings();
+}
+function showFindingForm(finding,measurement=null){
+  findingDraft=finding;
+  measurementDraft=measurement;
+  byId("findings").open=true;
+  byId("finding-form").hidden=false;
+  byId("finding-name").value=finding.name;
+  byId("finding-note").value=finding.note;
+  byId("finding-reported-coordinate").value=finding.reportedCoordinate?.join(", ")??"";
+  byId("copy-search-coordinate").hidden=!parseCoordinates(byId("coordinate-input").value);
+  byId("finding-form-status").textContent="";
+  byId("measurement-fields").hidden=!measurement;
+  const target=byId("measurement-finding");
+  target.replaceChildren(new Option("Neue Fundstelle",""),
+    ...[...findings.values()].map(item=>new Option(item.name+" · Ping "+item.sequence,item.id)));
+  byId("measurement-name").value=measurement?"Messung 1":"";
+  byId("measurement-name").required=Boolean(measurement);
+  updateFindingFields();
+  (measurement?byId("measurement-name"):byId("finding-name")).focus();
+}
+function updateFindingFields(){
+  const existing=measurementDraft&&byId("measurement-finding").value;
+  byId("finding-fields").hidden=Boolean(existing);
+  byId("finding-name").required=!existing;
+}
+byId("measurement-finding").onchange=()=>{
+  const name=byId("measurement-name");
+  if(!name.value||/^Messung \d+$/.test(name.value)){
+    const count=findings.get(byId("measurement-finding").value)?.measurements.length??0;
+    name.value="Messung "+(count+1);
+  }
+  updateFindingFields();
+};
+function closeFindingForm(){
+  findingDraft=null;
+  measurementDraft=null;
+  byId("finding-form").hidden=true;
+}
+function anchorForPoint(point,preview){
+  const {block,ping,channel,x,y,meter}=point;
+  return {section:block.index,sequence:ping[3],channel,x,y:isSide()?y:meter/config.depthMax,preview};
+}
+const newId=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,"0")).join("");
+const newFinding=anchor=>({id:newId(),mode,...anchor,name:"",note:"",measurements:[]});
+byId("add-finding").onclick=()=>{
+  if(selectedPoint){
+    const preview=previewPoint(selectedPoint)??selectedPoint.preview??null;
+    const finding=newFinding(anchorForPoint(selectedPoint,preview));
+    if(targetRecord)finding.targetEstimate=targetRecord.estimate;
+    showFindingForm(finding);
+  }
+};
+byId("save-measurement").onclick=()=>{
+  const [a,b]=measurePoints;
+  if(!b)return;
+  const start=anchorForPoint(a,a.preview), end=anchorForPoint(b,b.preview);
+  const measurement={id:newId(),mode,start,end};
+  const sidePair=isSide()&&a.channel===b.channel, ground=activeGround();
+  if(!validMeasurementGround(a,b,ground,sidePair))return;
+  if(sidePair)measurement.ground=ground;
+  showFindingForm(newFinding(end),measurement);
+};
+byId("cancel-finding").onclick=closeFindingForm;
+byId("copy-search-coordinate").onclick=()=>{
+  const coordinate=parseCoordinates(byId("coordinate-input").value);
+  if(coordinate)byId("finding-reported-coordinate").value=coordinate.join(", ");
+};
+byId("finding-form").onsubmit=event=>{
+  event.preventDefault();
+  if(!findingDraft)return;
+  if(measurementDraft){
+    const label=byId("measurement-name").value.trim();
+    if(!label){
+      byId("finding-form-status").textContent="Eine Bezeichnung für die Messung eingeben.";
+      return;
+    }
+    const target=byId("measurement-finding").value;
+    if(target){
+      const finding=findings.get(target);
+      if(!finding){
+        byId("finding-form-status").textContent="Diese Fundstelle ist nicht mehr in der Liste.";
+        return;
+      }
+      finding.measurements.push({...measurementDraft,label});
+      closeFindingForm();
+      keepFindings("Messung zur Fundstelle hinzugefügt.");
+      return;
+    }
+    findingDraft.measurements=[{...measurementDraft,label}];
+  }
+  const name=byId("finding-name").value.trim();
+  if(!name){
+    byId("finding-form-status").textContent="Einen Namen für die Fundstelle eingeben.";
+    return;
+  }
+  const note=byId("finding-note").value.trim();
+  const rawCoordinate=byId("finding-reported-coordinate").value.trim();
+  const reportedCoordinate=rawCoordinate?parseCoordinates(rawCoordinate):undefined;
+  if(reportedCoordinate===null){
+    byId("finding-form-status").textContent="Breite und Länge in Dezimalgrad oder Grad und Minuten mit Himmelsrichtung eingeben.";
+    return;
+  }
+  findings.set(findingDraft.id,{...findingDraft,name,note,reportedCoordinate});
+  closeFindingForm();
+  keepFindings("Fundstelle gespeichert.");
+};
+function primaryMeasurement(finding){
+  return finding.measurements.find(item=>item.mode===finding.mode&&
+    ["section","sequence","channel","x","y"].every(key=>item.end[key]===finding[key]));
+}
+function jumpToFinding(finding,measurement=primaryMeasurement(finding)){
+  const end=measurement?{...measurement.end,mode:measurement.mode}:finding;
+  switchMode(end.mode,end.section);
+  const hit=resolveFinding(end);
+  if(!hit)return;
+  const start=measurement?resolveFinding({...measurement.start,mode:measurement.mode}):null;
+  if(!isSide())fitDepthWindow(Math.min(hit.meter,start?.meter??hit.meter),Math.max(hit.meter,start?.meter??hit.meter));
+  setMeasurement(Boolean(start),start?[start,hit]:[],measurement?.ground);
+  const {block}=hit;
+  showPoint(hit,block);
+  const atFinding=!measurement||measurement===primaryMeasurement(finding);
+  if(atFinding&&hit.side&&findings.has(finding.id)){
+    targetFindingId=finding.id;
+    byId("target-save-existing").hidden=false;
+  }
+  if(finding.targetEstimate&&atFinding){
+    const estimate=readTargetEstimate(finding.targetEstimate,hit);
+    if(estimate){
+      byId("target-estimate").open=true;
+      byId("target-height").value=estimate.height;
+      byId("target-forward").value=estimate.forward;
+      byId("target-right").value=estimate.right;
+      byId("target-depth-reference").value=estimate.basis==="manual"?"":estimate.basis;
+      targetUsesPingDepth=estimate.basis!=="manual";
+      showTargetEstimate(hit,estimate);
+    }
+  }
+  clearTimeSearch();
+  centerOnPing(block,isSide()?hit.y:hit.x);
+}
+function findingButton(label,action){
+  const button=document.createElement("button");
+  button.type="button";
+  button.textContent=label;
+  button.onclick=action;
+  return button;
+}
+const modeName=id=>document.querySelector('[data-mode="'+id+'"]').textContent;
+function renderFindings(){
+  const list=byId("finding-list");
+  list.replaceChildren();
+  for(const finding of findings.values()){
+    const row=document.createElement("li");
+    const controls=document.createElement("div");
+    controls.className="line";
+    const title=finding.name+" · "+modeName(finding.mode)+" · Ping "+finding.sequence;
+    controls.append(findingButton(title,()=>jumpToFinding(finding)),
+               findingButton("Bearbeiten",()=>showFindingForm(finding)),
+               findingButton("Löschen",()=>{
+                 if(!confirm("Fundstelle „"+finding.name+"“ löschen?"))return;
+                 if(findingDraft?.id===finding.id)closeFindingForm();
+                 findings.delete(finding.id);
+                 keepFindings("Fundstelle gelöscht.");
+               }));
+    if(finding.reportedCoordinate){
+      controls.append(findingButton("Gemeldete Koordinate suchen",()=>{
+        trackPanel.open=true;
+        trackNearby.checked=false;
+        byId("coordinate-input").value=finding.reportedCoordinate.join(", ");
+        byId("coordinate-search").requestSubmit();
+        trackPanel.scrollIntoView({block:"nearest"});
+      }));
+    }
+    row.append(controls);
+    if(finding.measurements.length){
+      const measurements=document.createElement("ul");
+      for(const measurement of finding.measurements){
+        const item=document.createElement("li");
+        item.className="line";
+        const desc=measurement.label+" · "+modeName(measurement.mode)+" · A/B "+
+          measurement.start.sequence+" / "+measurement.end.sequence;
+        const remove=findingButton("Entfernen",()=>{
+          if(!confirm("Messung „"+measurement.label+"“ entfernen?"))return;
+          finding.measurements=finding.measurements.filter(item=>item.id!==measurement.id);
+          keepFindings("Messung entfernt.");
+        });
+        remove.setAttribute("aria-label","Messung "+measurement.label+" entfernen");
+        item.append(findingButton(desc,()=>jumpToFinding(finding,measurement)),remove);
+        measurements.append(item);
+      }
+      row.append(measurements);
+    }
+    list.append(row);
+  }
+  byId("finding-count").textContent="("+findings.size+")";
+  byId("save-findings").disabled=!findings.size;
+  byId("report-findings").disabled=!findings.size;
+  byId("export-measurements").disabled=![...findings.values()].some(finding=>finding.measurements.length);
+}
+function downloadFile(name,type,content){
+  const link=document.createElement("a");
+  const url=URL.createObjectURL(new Blob([content],{type}));
+  link.href=url;
+  link.download=name;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),30000);
+}
+const exportName="Fundstellen-"+config.recordingId.slice(0,12);
+function relativeTime(ping){
+  return clock(Math.floor(ping[2]))+","+String(Math.round(ping[2]*1000)%1000).padStart(3,"0");
+}
+function measurementsCsv(){
+  const headers=["RSD_SHA256","Fundstelle","Messung","Sonarmodus","Messart","Seite_A","Seite_B","Ping_A","Ping_B",
+    "UTC_A","UTC_B","Pingabstand_s","Boot_Breite_A_WGS84","Boot_Laenge_A_WGS84","Boot_Breite_B_WGS84","Boot_Laenge_B_WGS84",
+    "Schraegentfernung_oder_Bildtiefe_A_m","Schraegentfernung_oder_Bildtiefe_B_m","Schraegentfernungsdifferenz_m",
+    "Vertikaler_Bildabstand_m","Entlang_GPS_Schaetzung_m","Grundabstaende_Differenz_Schaetzung_m",
+    "A_B_am_ebenen_Grund_Schaetzung_m","Schatten_am_ebenen_Grund_Schaetzung_m","Objekthoehe_Schaetzung_m",
+    "Quelle_Geberhoehe","Geberhoehe_A_m","Geberhoehe_B_m","Hinweis"];
+  const decimal=n=>Number.isFinite(n)?String(n).replace(".",","):"";
+  const utc=ping=>Number.isFinite(ping[7])?new Date(ping[7]).toISOString():"";
+  const label=text=>'"'+(/^[\s\uFEFF]*[=+@-]|^[\t\r\n]/.test(text)?"'":"")+text.replace(/"/g,'""')+'"';
+  const rows=[];
+  for(const finding of findings.values()){
+    for(const measurement of finding.measurements){
+      const {mode,start,end,ground=defaultGround}=measurement;
+      const a=resolveFinding({...start,mode}), b=resolveFinding({...end,mode});
+      if(!a||!b)continue;
+      const side=mode==="side", sameSide=side&&a.channel===b.channel, shadow=sameSide&&ground.shadow;
+      const difference=Math.abs(b.meter-a.meter);
+      const estimate=shadow?shadowEstimate(a,b,ground):{};
+      const {distance:along,reason}=sameSide&&!shadow?alongTrack(a,b):{};
+      const {across,heightA,heightB}=sameSide&&!shadow?estimateAcross(a,b,ground):{};
+      const diagonal=across!==undefined&&along!==undefined?Math.hypot(across,along):undefined;
+      const basis=sameSide?{ping:"RSD-Pingtiefe als Näherung",manual:"Manuelle Geberhöhe",none:"Ohne Grundmodell"}[ground.source]:"";
+      const note=side&&!sameSide?"Unterschiedliche Sonarseiten":estimate.reason??reason??"";
+      rows.push([config.recordingId,label(finding.name),label(measurement.label),modeName(mode),
+        shadow?"Schattenhöhe":side?"Abstand":"Vertikaler Bildabstand",a.side??"",b.side??"",a.ping[3],b.ping[3],utc(a.ping),utc(b.ping),
+        decimal(Math.abs(b.ping[2]-a.ping[2])),...a.ping.slice(0,2).map(decimal),...b.ping.slice(0,2).map(decimal),
+        ...[a.meter,b.meter,sameSide&&!shadow?difference:undefined,side?undefined:difference,along,across,diagonal,estimate.length,
+          estimate.objectHeight].map(decimal),basis,decimal(shadow?estimate.height:heightA),decimal(shadow?estimate.height:heightB),label(note)].join(";"));
+    }
+  }
+  return "\uFEFF"+[headers.join(";"),...rows].join("\r\n")+"\r\n";
+}
+byId("export-measurements").onclick=()=>downloadFile(exportName+"-Messwerte.csv","text/csv;charset=utf-8",measurementsCsv());
+byId("save-findings").onclick=()=>{
+  downloadFile(exportName+".json","application/json",serializeFindings());
+  findingsFileSaved=true;
+};
+addEventListener("beforeunload",event=>{
+  if(!findings.size||findingsFileSaved)return;
+  event.preventDefault();
+  event.returnValue="";
+});
+byId("load-findings").onclick=()=>byId("finding-file").click();
+byId("finding-file").onchange=async event=>{
+  const file=event.target.files?.[0];
+  event.target.value="";
+  if(!file)return;
+  try{
+    const entries=readFindings(await file.text());
+    let added=0, measurements=0;
+    for(const entry of entries.values()){
+      const existing=findings.get(entry.id);
+      if(existing){
+        if(!existing.targetEstimate&&entry.targetEstimate&&
+           ["mode","section","sequence","channel","x","y"].every(key=>existing[key]===entry[key])){
+          existing.targetEstimate=entry.targetEstimate;
+        }
+        const ids=new Set(existing.measurements.map(item=>item.id));
+        const fresh=entry.measurements.filter(item=>!ids.has(item.id));
+        existing.measurements.push(...fresh);
+        measurements+=fresh.length;
+        continue;
+      }
+      findings.set(entry.id,entry);
+      added++;
+    }
+    keepFindings(added+" Fundstellen geladen. "+measurements+" Messungen zu vorhandenen Fundstellen hinzugefügt.");
+  }catch(error){
+    byId("finding-status").textContent=error instanceof SyntaxError?"Keine gültige Fundstellendatei.":error.message;
+  }
+};
+byId("report-findings").onclick=()=>{
+  const report=document.implementation.createHTMLDocument("Fundstellen · "+document.title);
+  report.documentElement.lang="de";
+  const charset=report.createElement("meta");
+  charset.setAttribute("charset","utf-8");
+  report.head.prepend(charset);
+  const style=report.createElement("style");
+  style.textContent="body{font:16px system-ui;max-width:900px;margin:2rem auto;padding:0 1rem}article{border-top:1px solid #bbb;padding-bottom:1rem}section{break-inside:avoid}img{max-width:100%}p{white-space:pre-wrap}";
+  report.head.append(style);
+  const addText=(parent,tag,text)=>{
+    const node=report.createElement(tag);
+    node.textContent=text;
+    parent.append(node);
+  };
+  const addPreview=(parent,point,label)=>{
+    if(!point.preview)return;
+    const img=report.createElement("img");
+    img.src=point.preview;
+    img.alt=label;
+    parent.append(img);
+  };
+  addText(report.body,"h1","Fundstellen");
+  addText(report.body,"p",document.title);
+  if(config.truncatedRecord)addText(report.body,"p",byId("partial-recording").textContent);
+  for(const entry of findings.values()){
+    const hit=resolveFinding(entry);
+    const article=report.createElement("article");
+    addText(article,"h2",entry.name);
+    addText(article,"p",modeName(entry.mode));
+    if(entry.note)addText(article,"p",entry.note);
+    if(entry.reportedCoordinate){
+      addText(article,"p","Gemeldete Koordinate "+entry.reportedCoordinate.join(", "));
+      if(hasGPS(hit.ping)){
+        const distance=trackDistance(entry.reportedCoordinate,hit.ping);
+        addText(article,"p","Abstand zur aufgezeichneten Bootsposition bei Ping "+hit.ping[3]+" · "+distanceText(distance));
+      }
+    }
+    if(entry.targetEstimate){
+      addText(article,"p",describeTargetEstimate(hit,entry.targetEstimate));
+      addText(article,"p",targetEstimateBasis(entry.targetEstimate));
+    }
+    if(!primaryMeasurement(entry)){
+      addText(article,"p",describePoint(hit));
+      addPreview(article,hit,"Sonarausschnitt um die Fundstelle");
+    }
+    for(const measurement of entry.measurements){
+      const mode=measurement.mode;
+      const start=resolveFinding({...measurement.start,mode}), end=resolveFinding({...measurement.end,mode});
+      const section=report.createElement("section");
+      addText(section,"h3",measurement.label+" · "+modeName(mode));
+      addText(section,"p",measurementText(start,end,mode,measurement.ground));
+      addText(section,"p",describePoint(start,"A"));
+      addPreview(section,start,"Sonarausschnitt um Messpunkt A");
+      addText(section,"p",describePoint(end,"B"));
+      addPreview(section,end,"Sonarausschnitt um Messpunkt B");
+      article.append(section);
+    }
+    report.body.append(article);
+  }
+  downloadFile(exportName+".html","text/html;charset=utf-8","<!doctype html>"+report.documentElement.outerHTML);
+};
+
+let trackSelection=null, trackData=null, trackPixels=[], coordinateMatch=null, coordinateTarget=null, fitCoordinate=false, targetOnTrack=null;
+let coordinateRecord=null;
+let passComparison=null;
+const passDetails=byId("pass-comparison"), passPreviews=byId("pass-previews");
+const trackPanel=byId("boat-track"), trackMap=byId("track-map");
+const trackChannel=byId("track-channel"), trackNearby=byId("track-nearby");
+const trackDepth=byId("track-depth");
+// Use a single depth domain per recording so that channel and time-window comparisons retain their scale.
+const depthTrackPalette=["#f8e6a3","#70d4bf","#5790f0"];
+const depthTrackColors=Array.from({length:33},(_,i)=>{
+  const segment=Math.min(1,Math.floor(i/16)), fraction=i/16-segment;
+  const start=depthTrackPalette[segment], end=depthTrackPalette[segment+1];
+  const component=offset=>{
+    const a=parseInt(start.slice(offset,offset+2),16), b=parseInt(end.slice(offset,offset+2),16);
+    return Math.round(a+(b-a)*fraction);
+  };
+  return "rgb("+[component(1),component(3),component(5)].join(",")+")";
+});
+const unknownTrackDepth="#a2aab2";
+function trackDepthColor(first,second,domain){
+  const a=recordedDepth(first), b=recordedDepth(second);
+  if(a===null||b===null||!domain)return unknownTrackDepth;
+  const [low,high]=domain, maxIndex=depthTrackColors.length-1;
+  const fraction=high>low?Math.max(0,Math.min(1,((a+b)/2-low)/(high-low))):.5;
+  return depthTrackColors[Math.round(fraction*maxIndex)];
+}
+function updateTrackDepthLegend(enabled,domain){
+  byId("track-depth-legend").hidden=!enabled;
+  byId("track-depth-scale").hidden=!domain;
+  if(!enabled||!domain)return;
+  const [low,high]=domain, single=low===high;
+  byId("track-depth-ramp").hidden=single;
+  byId("track-depth-flat").hidden=!single;
+  byId("track-depth-flat").style.background=depthTrackColors[Math.floor(depthTrackColors.length/2)];
+  byId("track-depth-ramp").style.background="linear-gradient(90deg, "+depthTrackPalette.join(", ")+")";
+  byId("track-depth-min").textContent=meters(low);
+  byId("track-depth-max").textContent=single?"":meters(high);
+}
+
+function localProjection(origin){
+  const radians=Math.PI/180, semiMajor=6378137, eccentricitySquared=0.0066943799901413165;
+  function cartesian(ping){
+    const lat=ping[0]*radians, lon=ping[1]*radians;
+    const sin=Math.sin(lat), cos=Math.cos(lat);
+    const radius=semiMajor/Math.sqrt(1-eccentricitySquared*sin*sin);
+    return [radius*cos*Math.cos(lon),radius*cos*Math.sin(lon),radius*(1-eccentricitySquared)*sin];
+  }
+  const [x0,y0,z0]=cartesian(origin);
+  const lat=origin[0]*radians, lon=origin[1]*radians;
+  const sinLat=Math.sin(lat), cosLat=Math.cos(lat), sinLon=Math.sin(lon), cosLon=Math.cos(lon);
+  return ping=>{
+    const [x,y,z]=cartesian(ping);
+    const dx=x-x0, dy=y-y0, dz=z-z0;
+    return [dy*cosLon-dx*sinLon,dz*cosLat-(dx*cosLon+dy*sinLon)*sinLat];
+  };
+}
+function collectTrack(channel){
+  const entries=[];
+  for(const block of blocks){
+    const group=pingGroups(block)?.[channel]??[];
+    group.forEach((ping,index)=>{if(ping)entries.push({ping,block,index,channel});});
+  }
+  entries.sort((a,b)=>a.ping[2]-b.ping[2]||a.ping[3]-b.ping[3]);
+  const first=entries.find(entry=>hasGPS(entry.ping));
+  if(!first)return {channel,entries};
+  const project=localProjection(first.ping);
+  let previous=null;
+  for(const entry of entries){
+    if(hasGPS(entry.ping)){
+      [entry.east,entry.north]=project(entry.ping);
+      entry.connected=previous!==null&&trackLeg(previous,entry.ping)!==null;
+    }
+    previous=entry.ping;
+  }
+  return {channel,entries,projection:project,origin:first.ping};
+}
+function updateTrackLabel(){
+  const ping=trackSelection?.ping;
+  const selection=byId("track-selection");
+  if(!ping){selection.textContent="";return;}
+  selection.textContent="Ping "+ping[3]+" · "+absoluteTime(ping)+" · "+
+    (hasGPS(ping)?"Bootsposition "+coordinates(ping):"Keine Bootsposition gespeichert")+" · "+recordedDepthText(ping);
+}
+function setTrackSelection(entry,keepCoordinate=false){
+  if(!keepCoordinate)clearCoordinateMatch();
+  trackSelection=entry;
+  if(isSide())trackChannel.value=String(entry.channel);
+  drawBoatTrack();
+}
+function trackEntries(data){
+  const center=trackSelection?.ping[2];
+  return trackNearby.checked&&Number.isFinite(center)?
+    data.entries.filter(entry=>Math.abs(entry.ping[2]-center)<=60):data.entries;
+}
+function pingCsv(entries,viewMode){
+  const headers=["RSD_SHA256","Sonarmodus","Sonarseite","Ping","Abschnitt","UTC","Seit_Start_s",
+    "Boot_Breite_WGS84","Boot_Laenge_WGS84","Aufgezeichnete_Tiefe_am_Boot_m","Messbereich_von_m","Messbereich_bis_m"];
+  const decimal=n=>Number.isFinite(n)?String(n).replace(".",","):"";
+  const rows=entries.map(({ping,block,channel})=>[
+    config.recordingId,modeName(viewMode),viewMode==="side"?(channel===0?"Backbord":"Steuerbord"):"",
+    ping[3],block.index,Number.isFinite(ping[7])?new Date(ping[7]).toISOString():"",
+    ping[2].toFixed(3).replace(".",","),
+    hasGPS(ping)?decimal(ping[0]):"",hasGPS(ping)?decimal(ping[1]):"",
+    decimal(recordedDepth(ping)),decimal(ping[4]),decimal(ping[5])
+  ].join(";"));
+  return "\uFEFF"+headers.join(";")+"\r\n"+rows.join("\r\n")+"\r\n";
+}
+byId("export-pings").onclick=()=>{
+  const channel=isSide()?Number(trackChannel.value):0;
+  if(trackData?.channel!==channel)trackData=collectTrack(channel);
+  const entries=trackEntries(trackData);
+  if(!entries.length)return;
+  const side=isSide()?(channel===0?"-backbord":"-steuerbord"):"";
+  const scope=trackNearby.checked&&trackSelection?"-zeitfenster":"";
+  const name="Pings-"+config.recordingId.slice(0,12)+"-"+mode+side+scope+".csv";
+  downloadFile(name,"text/csv;charset=utf-8",pingCsv(entries,mode));
+};
+function readReferenceTrack(xml){
+  if(/<!DOCTYPE/i.test(xml))throw new Error("GPX-Dateien mit DTD werden nicht unterstützt.");
+  const parsed=new DOMParser().parseFromString(xml,"application/xml");
+  const root=parsed.documentElement;
+  if(root.localName!=="gpx"||parsed.getElementsByTagNameNS("*","parsererror").length){
+    throw new Error("Die Datei enthält kein gültiges GPX-XML.");
+  }
+  const points=[];
+  let omitted=0;
+  for(const node of root.getElementsByTagNameNS(root.namespaceURI,"trkpt")){
+    if(node.parentElement?.localName!=="trkseg"||node.parentElement.parentElement?.localName!=="trk")continue;
+    const lat=node.getAttribute("lat")?.trim(), lon=node.getAttribute("lon")?.trim();
+    const time=node.getElementsByTagNameNS(root.namespaceURI,"time")[0]?.textContent.trim();
+    const fix=node.getElementsByTagNameNS(root.namespaceURI,"fix")[0]?.textContent.trim();
+    const utc=time&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)$/.test(time)?Date.parse(time):NaN;
+    const coordinate=[Number(lat),Number(lon)];
+    if(!lat||!lon||fix==="none"||!validReportedCoordinate(coordinate)||!Number.isFinite(utc)||
+      new Date(Date.parse(time.slice(0,10)+"T00:00:00Z")).toISOString().slice(0,10)!==time.slice(0,10)){
+      omitted++;
+      continue;
+    }
+    points.push({coordinate,utc});
+  }
+  return {points,omitted};
+}
+function compareReferenceTrack(reference,entries,tolerance){
+  const timed=entries.filter(entry=>Number.isFinite(entry.ping[7])).sort((a,b)=>a.ping[7]-b.ping[7]||a.ping[3]-b.ping[3]);
+  const located=timed.filter(entry=>hasGPS(entry.ping));
+  const pairs=new Map();
+  let inScope=0;
+  for(const point of reference){
+    if(!timed.length||point.utc<timed[0].ping[7]||point.utc>timed.at(-1).ping[7])continue;
+    inScope++;
+    let low=0, high=located.length;
+    while(low<high){
+      const mid=Math.floor((low+high)/2);
+      if(located[mid].ping[7]<point.utc)low=mid+1;
+      else high=mid;
+    }
+    const before=located[low-1], after=located[low];
+    const entry=before&&(!after||point.utc-before.ping[7]<=after.ping[7]-point.utc)?before:after;
+    if(!entry)continue;
+    const delta=entry.ping[7]-point.utc;
+    if(Math.abs(delta)>tolerance||Math.abs(pairs.get(entry)?.delta??Infinity)<=Math.abs(delta))continue;
+    pairs.set(entry,{entry,point,delta,distance:trackDistance(entry.ping,point.coordinate)});
+  }
+  return {pairs:[...pairs.values()].sort((a,b)=>a.entry.ping[7]-b.entry.ping[7]),inScope};
+}
+const referenceForm=byId("reference-compare"), referenceResult=byId("reference-result"),
+  referenceExport=byId("reference-export"), referenceOutliers=byId("reference-outliers"),
+  referencePairs=byId("reference-pairs");
+let referenceRun=null;
+function clearReferenceComparison(message=""){
+  referenceRun=null;
+  referenceResult.textContent=message;
+  referenceExport.disabled=true;
+  referenceOutliers.hidden=true;
+  referencePairs.replaceChildren();
+}
+function showReferencePairs(pairs){
+  const outliers=[...pairs].sort((a,b)=>b.distance-a.distance||Math.abs(a.delta)-Math.abs(b.delta)).slice(0,5);
+  referenceOutliers.hidden=!outliers.length;
+  for(const pair of outliers){
+    const {entry,point,distance,delta}=pair;
+    const {ping}=entry;
+    const detail="Garmin UTC "+new Date(ping[7]).toISOString()+" · Boot "+coordinates(ping)+
+      " · GPX UTC "+new Date(point.utc).toISOString()+" · Referenz "+coordinates(point.coordinate)+
+      " · Garmin minus GPX "+(delta>0?"+":"")+delta+" ms · "+recordedDepthText(ping);
+    const item=document.createElement("li");
+    const button=findingButton(distanceText(distance)+" · Ping "+ping[3]+" im Sonar öffnen",()=>{
+      setComparison(ping);
+      highlightPing(entry,true,false,true);
+    });
+    const description=document.createElement("p");
+    description.textContent=detail;
+    item.append(button,description);
+    referencePairs.append(item);
+  }
+}
+function referenceScope(){
+  const channel=isSide()?Number(trackChannel.value):0;
+  const center=trackNearby.checked?trackSelection?.ping[2]:undefined;
+  return {viewMode:mode,channel,key:[mode,channel,center].join("/")};
+}
+referenceForm.oninput=()=>clearReferenceComparison();
+referenceForm.onsubmit=async event=>{
+  event.preventDefault();
+  const scope=referenceScope();
+  if(trackData?.channel!==scope.channel)trackData=collectTrack(scope.channel);
+  const entries=trackEntries(trackData);
+  const file=byId("reference-file").files[0];
+  if(!file)return;
+  const tolerance=Math.round(byId("reference-tolerance").valueAsNumber*1000);
+  if(!Number.isFinite(tolerance)||tolerance<0||tolerance>60000)return;
+  clearReferenceComparison("GPX-Track wird gelesen …");
+  const run={...scope,tolerance};
+  referenceRun=run;
+  try{
+    const reference=readReferenceTrack(await file.text());
+    if(referenceRun!==run)return;
+    if(!reference.points.length)throw new Error("Keine GPX-Trackpunkte mit Koordinaten und Zeitangabe mit Zeitzone gefunden.");
+    const {pairs,inScope}=compareReferenceTrack(reference.points,entries,tolerance);
+    run.pairs=pairs;
+    const distances=pairs.map(pair=>pair.distance).sort((a,b)=>a-b);
+    const count=distances.length;
+    const median=(distances[Math.floor((count-1)/2)]+distances[Math.floor(count/2)])/2;
+    const summary=count?" · Median "+meters(median)+" · 95. Perzentil "+meters(distances[Math.ceil(count*0.95)-1])+
+      " · Größte horizontale Abweichung "+meters(distances.at(-1)):"";
+    referenceResult.textContent=count+" von "+inScope+" GPX-Punkten im Ausschnitt zugeordnet"+summary+
+      " · "+(reference.points.length-inScope)+" außerhalb · "+reference.omitted+" ungültige GPX-Punkte.";
+    referenceExport.disabled=!count;
+    showReferencePairs(pairs);
+  }catch(error){
+    if(referenceRun===run)clearReferenceComparison(error.message);
+  }
+};
+referenceExport.onclick=()=>{
+  const run=referenceRun;
+  if(!run?.pairs?.length)return;
+  const decimal=n=>String(n).replace(".",",");
+  const headers=["RSD_SHA256","Sonarmodus","Sonarseite","Ping","Abschnitt","Boot_UTC","GPX_UTC","Boot_minus_GPX_ms",
+    "Max_Zeitdifferenz_ms","Boot_Breite_WGS84","Boot_Laenge_WGS84","GPX_Breite_WGS84","GPX_Laenge_WGS84","Horizontalabweichung_m"];
+  const side=run.viewMode==="side"?(run.channel===0?"Backbord":"Steuerbord"):"";
+  const rows=run.pairs.map(({entry:{ping,block},point,delta,distance})=>[
+    config.recordingId,modeName(run.viewMode),side,ping[3],block.index,new Date(ping[7]).toISOString(),
+    new Date(point.utc).toISOString(),delta,run.tolerance,...ping.slice(0,2).map(decimal),
+    ...point.coordinate.map(decimal),decimal(distance.toFixed(3))
+  ].join(";"));
+  const name="GPS-Vergleich-"+config.recordingId.slice(0,12)+"-"+run.viewMode+(side?"-"+side.toLowerCase():"")+".csv";
+  downloadFile(name,"text/csv;charset=utf-8","\uFEFF"+headers.join(";")+"\r\n"+rows.join("\r\n")+"\r\n");
+};
+function clearCoordinateMatch(){
+  coordinateMatch=null;
+  coordinateTarget=null;
+  coordinateRecord=null;
+  fitCoordinate=false;
+  passComparison=null;
+  passDetails.hidden=true;
+  passPreviews.replaceChildren();
+  strips.querySelector(".coordinate-estimate")?.remove();
+  byId("coordinate-jump").hidden=true;
+  byId("coordinate-copy").hidden=true;
+  byId("coordinate-copy-status").textContent="";
+  byId("coordinate-result").textContent="";
+  byId("coordinate-pass-count").hidden=true;
+  byId("coordinate-passes").replaceChildren();
+  byId("coordinate-passes").hidden=true;
+  byId("coordinate-map-legend").hidden=true;
+}
+function validReportedCoordinate(value){
+  return Array.isArray(value)&&value.length===2&&value.every(Number.isFinite)&&Math.abs(value[0])<=90&&Math.abs(value[1])<=180;
+}
+function parseAngle(text,hemisphere){
+  const dms=/^([+-]?\d{1,3})(?:\s*°\s*|\s+)(\d{1,2})(?:\s*'\s*|\s+)(\d{1,2}(?:[.,]\d+)?)(?:\s*")?$/;
+  const dm=/^([+-]?\d{1,3})(?:\s*°\s*|\s+)(\d{1,2}(?:[.,]\d+)?)(?:\s*')?$/;
+  const degrees=/^([+-]?\d{1,3}(?:[.,]\d+)?)(?:\s*°)?$/;
+  const parts=dms.exec(text)??dm.exec(text)??degrees.exec(text);
+  if(!parts)return null;
+  const [,degree,minute="0",second="0"]=parts;
+  const negative=hemisphere==="S"||hemisphere==="W";
+  if((degree.startsWith("-")&&!negative)||(degree.startsWith("+")&&negative))return null;
+  const minutes=Number(minute.replace(",",".")), seconds=Number(second.replace(",","."));
+  if(minutes>=60||seconds>=60)return null;
+  const magnitude=Math.abs(Number(degree.replace(",",".")))+minutes/60+seconds/3600;
+  return negative?-magnitude:magnitude;
+}
+function parseHemisphereCoordinates(text){
+  const marks=[...text.matchAll(/[NSEOW]/g)];
+  if(marks.length!==2)return null;
+  const [a,b]=marks;
+  const latitude="NS".includes(a[0]);
+  if(latitude==="NS".includes(b[0]))return null;
+  const before=text.slice(0,a.index).trim(), after=text.slice(b.index+1).trim();
+  const middle=text.slice(a.index+1,b.index).trim().replace(/^[,;]\s*|\s*[,;]$/g,"");
+  if(Boolean(before)===Boolean(after))return null;
+  const first=parseAngle(before||middle,a[0]);
+  const second=parseAngle(before?middle:after,b[0]);
+  const coordinate=latitude?[first,second]:[second,first];
+  return validReportedCoordinate(coordinate)?coordinate:null;
+}
+function parseCoordinates(text){
+  const normalized=text.trim().toUpperCase().replace(/−/g,"-").replace(/º/g,"°")
+    .replace(/[′’‘]/g,"'").replace(/[″“”]/g,'"');
+  if(/[NSEOW]/.test(normalized))return parseHemisphereCoordinates(normalized);
+  const number="([+-]?\\d{1,3}(?:[.,]\\d+)?)";
+  const separated=new RegExp("^"+number+"(?:\\s*;\\s*|\\s*,\\s+|\\s+)"+number+"$");
+  const compact=/^([+-]?\d{1,3}(?:\.\d+)?),([+-]?\d{1,3}(?:\.\d+)?)$/;
+  const match=separated.exec(normalized)??compact.exec(normalized);
+  if(!match)return null;
+  const lat=Number(match[1].replace(",",".")), lon=Number(match[2].replace(",","."));
+  return validReportedCoordinate([lat,lon])?[lat,lon]:null;
+}
+function distanceText(distance){
+  if(distance>0&&distance<.1)return "unter 0,1 m";
+  return distance>=1000?(distance/1000).toLocaleString("de-DE",{maximumFractionDigits:2})+" km":meters(distance);
+}
+function coordinateSearchEntries(entries){
+  if(!isSide())return entries;
+  let replaced=false;
+  const resolved=entries.map(entry=>{
+    const {ping,block,channel,index}=entry;
+    if(hasGPS(ping)||!Number.isFinite(ping[7]))return entry;
+    const other=1-channel;
+    const peer=pingGroups(block)?.[other]?.[index];
+    if(!hasGPS(peer)||peer[3]!==ping[3]||peer[7]!==ping[7]||peer[2]!==ping[2])return entry;
+    replaced=true;
+    return {...entry,ping:peer,channel:other,coordinateFallback:true};
+  });
+  if(!replaced)return entries;
+  return resolved.map((entry,i)=>({...entry,connected:i>0&&trackLeg(resolved[i-1].ping,entry.ping)!==null}));
+}
+function coordinatePositionSource(entry){
+  return entry.coordinateFallback?"Bootsposition aus dem zeitgleichen "+(entry.channel===0?"Backbord":"Steuerbord")+"-Ping":"";
+}
+function findCoordinatePasses(target,entries,radius){
+  const passes=[];
+  let closest=null, pass=null, crest=0;
+  for(const entry of entries){
+    const distance=hasGPS(entry.ping)?trackDistance(target,entry.ping):Infinity;
+    if(pass&&(!entry.connected||distance>radius)){
+      passes.push(pass);
+      pass=null;
+    }
+    if(!Number.isFinite(distance))continue;
+    const candidate={entry,distance};
+    if(!closest||distance<closest.distance)closest=candidate;
+    if(radius===null||distance>radius)continue;
+    // A turn may stay inside the sonar radius. Require a clear retreat and renewed approach.
+    const newApproach=pass&&crest-pass.distance>=3&&crest-distance>=3&&entry.ping[2]-pass.entry.ping[2]>=4;
+    if(newApproach){
+      passes.push(pass);
+      pass=null;
+    }
+    if(!pass||distance<pass.distance){
+      pass=candidate;
+      crest=distance;
+    }else crest=Math.max(crest,distance);
+  }
+  if(pass)passes.push(pass);
+  return {closest,passes:passes.sort((a,b)=>a.distance-b.distance)};
+}
+function trackDirection(entry,entries,maxTurn,reason){
+  const project=localProjection(entry.ping), middle=entries.indexOf(entry);
+  const getLeg=direction=>{
+    for(let i=middle+direction;i>=0&&i<entries.length;i+=direction){
+      const current=entries[i];
+      if(Math.abs(current.ping[2]-entry.ping[2])>8)return {cause:"kurz"};
+      if(!(direction<0?entries[i+1]:current).connected||!hasGPS(current.ping))return {cause:"luecke"};
+      const vector=project(current.ping);
+      if(Math.hypot(...vector)>=3)return {vector};
+    }
+    return {cause:"kurz"};
+  };
+  const before=getLeg(-1), after=getLeg(1);
+  if(!before.vector||!after.vector){
+    if(reason)reason.text=before.cause==="luecke"||after.cause==="luecke"?"luecke":"kurz";
+    return null;
+  }
+  const [beforeVector,afterVector]=[before.vector,after.vector];
+  const straightness=-(beforeVector[0]*afterVector[0]+beforeVector[1]*afterVector[1])/(Math.hypot(...beforeVector)*Math.hypot(...afterVector));
+  if(straightness<Math.cos(maxTurn)){
+    if(reason)reason.text="kurvig";
+    return null;
+  }
+  const [east,north]=afterVector.map((n,i)=>n-beforeVector[i]), length=Math.hypot(east,north);
+  return [east/length,north/length];
+}
+function sideSearchGeometry(entry,target,entries){
+  const direction=trackDirection(entry,entries,Math.PI/6);
+  if(!direction)return null;
+  const [east,north]=direction, project=localProjection(entry.ping);
+  const [targetEast,targetNorth]=project(target);
+  const cross=east*targetNorth-north*targetEast;
+  const along=east*targetEast+north*targetNorth;
+  if(Math.abs(cross)<1||Math.abs(along)>Math.max(2,Math.abs(cross)*.2))return null;
+  const port=cross>0, lateral=Math.abs(cross);
+  const sonarPing=pingGroups(entry.block)?.[port?0:1]?.[entry.index];
+  const depth=recordedDepth(sonarPing);
+  const range=depth===null?null:Math.hypot(lateral,depth);
+  return {port,lateral,sonarPing,range};
+}
+function targetCoordinate(point,direction,height,forward,right){
+  const lateral=flatGroundRange(point,height);
+  if(lateral===null||!hasGPS(point.ping)||!direction||![forward,right].every(Number.isFinite))return null;
+  const [east,north]=direction, across=right+(point.channel===0?-lateral:lateral);
+  const deltaEast=east*forward+north*across, deltaNorth=north*forward-east*across;
+  const [lat,lon]=point.ping, radians=Math.PI/180, phi=lat*radians;
+  const e2=.0066943799901413165, w=Math.sqrt(1-e2*Math.sin(phi)**2), a=6378137;
+  // Local WGS 84 tangent-to-geodetic conversion for offsets of at most a few hundred metres.
+  const targetLat=lat+deltaNorth/(a*(1-e2)/(w*w*w))/radians;
+  const targetLon=lon+deltaEast/(a*Math.cos(phi)/w)/radians;
+  if(Math.abs(lat)>89.9||Math.hypot(deltaEast,deltaNorth)>250||!Number.isFinite(targetLon))return null;
+  return {coordinate:[targetLat,((targetLon+540)%360)-180],lateral};
+}
+const transducerSubmergence=.20;
+let targetRecord=null, targetUsesPingDepth=false, targetFindingId=null;
+function readTargetEstimate(estimate,point){
+  if(!estimate||!point?.side)return null;
+  const {height,forward,right,basis,direction}=estimate;
+  if(!["manual","surface","transducer"].includes(basis)||!Array.isArray(direction)||direction.length!==2||
+     !direction.every(Number.isFinite)||Math.abs(Math.hypot(...direction)-1)>1e-8)return null;
+  if(basis!=="manual"){
+    const depth=recordedDepth(point.ping);
+    if(depth===null||height!==Number((depth-(basis==="surface"?transducerSubmergence:0)).toFixed(3)))return null;
+  }
+  const result=targetCoordinate(point,direction,height,forward,right);
+  return result?{height,forward,right,basis,direction,...result}:null;
+}
+function describeTargetEstimate(point,estimate){
+  const location=estimate.coordinate.map(value=>value.toFixed(5)).join(", ");
+  return "Geschätzte Zielkoordinate (WGS 84) "+location+" · "+point.side+" · "+meters(estimate.lateral)+" quer am Grund";
+}
+function targetEstimateBasis(estimate){
+  const {basis,height,forward,right,direction:[east,north]}=estimate;
+  const heightSource=basis==="manual"?"Geberhöhe manuell":basis==="surface"?
+    "Geberhöhe aus Pingtiefe ab Oberfläche minus 0,20 m":"Geberhöhe aus Pingtiefe ab Geber";
+  const bearing=(Math.atan2(east,north)*180/Math.PI+360)%360;
+  return heightSource+" "+meters(height)+" · Geberversatz längs "+meters(forward)+", quer "+meters(right)+
+    " · Richtung aus Bootsspur "+bearing.toFixed(1).replace(".",",")+"° · Ebener Grund · Lagegenauigkeit im Feld offen";
+}
+function showTargetEstimate(point,estimate){
+  const text=describeTargetEstimate(point,estimate)+" · "+targetEstimateBasis(estimate);
+  byId("target-result").textContent=text;
+  const distance=trackDistance(estimate.coordinate,point.ping);
+  const close=distance<2;
+  const plausibility=byId("target-plausibility");
+  plausibility.textContent=(close?"⚠ Geringe Distanz zur Bootsposition — Geberoffset prüfen":
+    "Abstand der Zielschätzung zur Bootsposition")+" · "+distanceText(distance);
+  plausibility.dataset.warning=String(close);
+  targetOnTrack={ping:point.ping,coordinate:estimate.coordinate};
+  targetRecord={estimate,text:[document.title,pingRecord(point.ping),text,"Abstand zur Bootsposition "+distanceText(distance),"Übungsauswertung"].join(" | ")};
+  byId("target-copy").disabled=false;
+  byId("target-save-existing").disabled=!targetFindingId;
+  drawBoatTrack();
+}
+function clearTargetEstimate(){
+  targetRecord=null;
+  targetOnTrack=null;
+  byId("target-result").textContent="";
+  byId("target-plausibility").textContent="";
+  byId("target-plausibility").dataset.warning="false";
+  byId("target-copy-status").textContent="";
+  byId("target-copy").disabled=true;
+  byId("target-save-existing").disabled=true;
+  drawBoatTrack();
+}
+byId("target-form").oninput=event=>{
+  if(event.target.id==="target-height")targetUsesPingDepth=false;
+  if(event.target.id==="target-depth-reference"&&targetUsesPingDepth){
+    byId("target-height").value="";
+    targetUsesPingDepth=false;
+  }
+  clearTargetEstimate();
+};
+byId("target-use-depth").onclick=()=>{
+  const depth=recordedDepth(selectedPoint?.ping);
+  if(depth===null)return;
+  const reference=byId("target-depth-reference").value;
+  if(!reference){
+    byId("target-result").textContent="Wähle, ob die gespeicherte Tiefe ab Wasseroberfläche oder ab Geber angegeben ist.";
+    return;
+  }
+  const height=depth-(reference==="surface"?transducerSubmergence:0);
+  if(height<=0){
+    byId("target-result").textContent="Aus der Pingtiefe ergibt sich keine positive Geberhöhe über Grund.";
+    return;
+  }
+  byId("target-height").value=Number(height.toFixed(3));
+  targetUsesPingDepth=true;
+  clearTargetEstimate();
+};
+byId("target-form").onsubmit=event=>{
+  event.preventDefault();
+  clearTargetEstimate();
+  const point=selectedPoint, output=byId("target-result");
+  if(!point?.side)return;
+  if(!hasGPS(point.ping)){
+    output.textContent="Für diesen Ping fehlt die aufgezeichnete Bootsposition.";
+    return;
+  }
+  const height=byId("target-height").valueAsNumber;
+  if(flatGroundRange(point,height)===null){
+    output.textContent="Die Geberhöhe muss größer als null und kleiner als die Schrägentfernung sein.";
+    return;
+  }
+  if(trackData?.channel!==point.channel)trackData=collectTrack(point.channel);
+  const entries=trackData.entries;
+  const entry=entries.find(item=>item.block===point.block&&item.ping===point.ping);
+  const directionReason={text:""};
+  const direction=entry&&trackDirection(entry,entries,Math.PI/12,directionReason);
+  if(!direction){
+    output.textContent=directionReason.text==="kurvig"?"Die Bootsspur ist am Ping zu kurvig für eine Richtungsschätzung.":
+      directionReason.text==="luecke"?"Die Bootsspur hat am Ping eine Lücke durch Zeitlücke, fehlende Position oder Sprung.":
+      entry?"Die Bootsspur ist am Ping zu kurz für eine Richtungsschätzung — unter 3 m Fahrt im 8-Sekunden-Fenster.":
+      "Die Bootsspur ist am Ping für eine Richtungsschätzung zu kurz, zu kurvig oder lückenhaft.";
+    return;
+  }
+  const forward=byId("target-forward").valueAsNumber, right=byId("target-right").valueAsNumber;
+  const basis=targetUsesPingDepth?byId("target-depth-reference").value:"manual";
+  const estimate=readTargetEstimate({direction,height,forward,right,basis},point);
+  if(!estimate){
+    output.textContent="Die Position liegt außerhalb des lokalen Rechenbereichs.";
+    return;
+  }
+  showTargetEstimate(point,estimate);
+};
+byId("target-copy").onclick=()=>{
+  const record=targetRecord;
+  if(record)copyRecord(record.text,byId("target-copy-status"),()=>targetRecord===record);
+};
+byId("target-save-existing").onclick=()=>{
+  const finding=findings.get(targetFindingId);
+  if(!finding||!targetRecord)return;
+  finding.targetEstimate=targetRecord.estimate;
+  keepFindings("Zielschätzung an der Fundstelle gespeichert.");
+  byId("target-copy-status").textContent="An Fundstelle gespeichert";
+};
+const estimatedInRange="Im Messbereich (geschätzt)";
+function sideCoverage(geometry){
+  if(!geometry)return "Sonarseite aus der Bootsspur unbestimmt";
+  const {sonarPing,range,lateral}=geometry;
+  if(!sonarPing)return "Für diese Seite fehlt der Ping";
+  if(Math.max(lateral,range??0)>=sonarPing[5])return "Außerhalb des Messbereichs";
+  if(!Number.isFinite(range))return "Pingtiefe für die Schätzung fehlt";
+  if(range<sonarPing[4])return "Vor Beginn des Messbereichs";
+  return estimatedInRange;
+}
+function sideRangeColumn(block,port,range){
+  const half=(block.width-2)/2;
+  return port?half-range/config.sideMax*half:half+2+range/config.sideMax*half;
+}
+function sideEstimateColumn(block,geometry){
+  return sideCoverage(geometry)===estimatedInRange?sideRangeColumn(block,geometry.port,geometry.range):null;
+}
+function sideCoverageText(geometry){
+  const status=sideCoverage(geometry);
+  if(!geometry)return status;
+  const {port,sonarPing,range,lateral}=geometry;
+  const side=port?"Backbord":"Steuerbord";
+  const estimate=Number.isFinite(range)?" · ≈ "+meters(range)+" Schrägentfernung bei ebenem Grund":"";
+  const band=sonarPing?" · Messbereich "+meters(sonarPing[4])+" bis "+meters(sonarPing[5]):"";
+  return side+" (geschätzt) · "+meters(lateral)+" quer"+estimate+band+" · "+status;
+}
+function previewSlices(block,index,radius,tiles,side){
+  const size=tile=>side?tile.height:tile.width;
+  const order=side?-1:1;
+  const bySection=new Map(tiles.filter(tile=>tile.tile).map(tile=>[tile.index,tile]));
+  const start=index-radius, end=index+radius+1;
+  const slices=[{block,from:Math.max(0,start),to:Math.min(size(block),end),row:Math.max(0,-start)}];
+  let cursor=-start;
+  for(let section=block.index-order;cursor>0;section-=order){
+    const tile=bySection.get(section);
+    if(!tile)break;
+    const count=Math.min(size(tile),cursor);
+    cursor-=count;
+    slices.unshift({block:tile,from:size(tile)-count,to:size(tile),row:cursor});
+  }
+  cursor=size(block)-start;
+  for(let section=block.index+order;cursor<2*radius+1;section+=order){
+    const tile=bySection.get(section);
+    if(!tile)break;
+    const count=Math.min(size(tile),2*radius+1-cursor);
+    slices.push({block:tile,from:0,to:count,row:cursor});
+    cursor+=count;
+  }
+  return slices;
+}
+function sidePreviewSlices(block,index,radius,tiles=blocks){
+  return previewSlices(block,index,radius,tiles,true);
+}
+async function decodePreviewSlices(slices){
+  return Promise.all(slices.map(async ({block})=>{
+    const image=new Image();
+    image.src=block.tile.textContent;
+    await image.decode();
+    return image;
+  }));
+}
+async function drawPassPreview(canvas,entry,geometry,settings,palette,tiles=blocks){
+  const {block,index}=entry;
+  const threshold=pingGapThreshold();
+  const radius=80, height=2*radius+1;
+  canvas.width=block.width;
+  canvas.height=height+26;
+  const pen=canvas.getContext("2d",{willReadFrequently:true});
+  const slices=sidePreviewSlices(block,index,radius,tiles);
+  const images=await decodePreviewSlices(slices);
+  if(!canvas.isConnected)return;
+  pen.fillStyle="#0d171e";
+  pen.fillRect(0,0,canvas.width,canvas.height);
+  const previous=[null,null];
+  const gaps=[];
+  slices.forEach(({block,from,to,row},i)=>{
+    const length=to-from;
+    pen.drawImage(images[i],0,from,canvas.width,length,0,row,canvas.width,length);
+    const colors=pen.getImageData(0,row,canvas.width,length);
+    colorizeSonar(colors,true,settings,palette,from);
+    pen.putImageData(colors,0,row);
+    const groups=pingGroups(block);
+    groups.forEach((group,channel)=>{
+      for(let line=from;line<to;line++){
+        const ping=group[line];
+        if(!ping)continue;
+        const later=previous[channel];
+        if(later&&pingGapDuration(ping,later.ping)>threshold)gaps.push({row:later.row,channel});
+        previous[channel]={ping,row:row+line-from};
+      }
+    });
+  });
+  const {width}=canvas;
+  // Draw at native sonar resolution. Line and text sizes remain legible down to a single card.
+  const scale=width/340;
+  pen.lineWidth=Math.max(1,scale);
+  pen.setLineDash([4*scale,3*scale]);
+  function horizontal(y,color,start=0,end=width){
+    pen.strokeStyle=color;
+    pen.beginPath();
+    pen.moveTo(start,y+.5);
+    pen.lineTo(end,y+.5);
+    pen.stroke();
+  }
+  for(const gap of gaps)horizontal(gap.row,"#ffc98e",gap.channel*width/2,(gap.channel+1)*width/2);
+  horizontal(radius,"#87e4e6");
+  pen.setLineDash([]);
+  if(geometry?.sonarPing){
+    const {port,sonarPing}=geometry;
+    const start=sideRangeColumn(block,port,sonarPing[4]), end=sideRangeColumn(block,port,sonarPing[5]);
+    pen.fillStyle="#ffe49a";
+    pen.fillRect(Math.min(start,end),radius+3,Math.abs(end-start),Math.max(1,2*scale));
+  }
+  const column=sideEstimateColumn(block,geometry);
+  if(column!==null){
+    pen.font="bold "+Math.max(14,17*scale)+"px system-ui";
+    pen.textAlign="center";
+    pen.lineWidth=4*scale;
+    pen.strokeStyle="#151a20";
+    pen.strokeText("≈",column,radius-3);
+    pen.fillStyle="#ffe49a";
+    pen.fillText("≈",column,radius-3);
+  }
+  pen.font=Math.max(10,11*scale)+"px system-ui";
+  pen.fillStyle="#d6e5ec";
+  const edge=config.sideMax, step=previewStep(edge/170,43);
+  const scaleLabel=value=>value.toLocaleString("de-DE",{maximumFractionDigits:2});
+  for(const value of [-edge,...previewTicks(-edge*.87,edge*.87,step),edge]){
+    const x=(value/edge+1)*width/2;
+    pen.textAlign=value===-edge?"left":value===edge?"right":"center";
+    pen.fillRect(Math.min(width-1,x),height,Math.max(1,scale),4);
+    pen.fillText((value>0?"+":"")+scaleLabel(value)+(value===edge?" m":""),x,height+17);
+  }
+  canvas.dataset.ready="true";
+}
+async function drawDepthComparison(canvas,{block,index},settings,palette,from,span,tiles){
+  const radius=160, width=2*radius+1, height=174, scaleWidth=44;
+  const threshold=pingGapThreshold();
+  const slices=previewSlices(block,index,radius,tiles,false);
+  const images=await decodePreviewSlices(slices);
+  if(!canvas.isConnected)return;
+  canvas.width=width+scaleWidth;
+  canvas.height=height;
+  const pen=canvas.getContext("2d",{willReadFrequently:true});
+  const depthStart=from/config.depthMax*block.height, depthHeight=span/config.depthMax*block.height;
+  const top=Math.floor(depthStart), rows=Math.ceil(depthStart+depthHeight)-top;
+  const source=document.createElement("canvas");
+  source.width=width;
+  source.height=rows;
+  const ink=source.getContext("2d",{willReadFrequently:true});
+  pen.fillStyle="#0d171e";
+  pen.fillRect(0,0,canvas.width,height);
+  let previous=null;
+  const gaps=[];
+  slices.forEach(({block,from,to,row},i)=>{
+    const columns=to-from;
+    ink.drawImage(images[i],from,top,columns,rows,0,0,columns,rows);
+    const pixels=ink.getImageData(0,0,columns,rows);
+    colorizeSonar(pixels,false,settings,palette,top);
+    ink.putImageData(pixels,0,0);
+    pen.drawImage(source,0,depthStart-top,columns,depthHeight,row,0,columns,height);
+    const group=pingGroups(block)?.[0]??[];
+    for(let index=from;index<to;index++){
+      const ping=group[index];
+      if(!ping)continue;
+      if(previous&&pingGapDuration(previous,ping)>threshold)gaps.push(row+index-from);
+      previous=ping;
+    }
+  });
+  pen.setLineDash([4,3]);
+  function vertical(x,color){
+    pen.strokeStyle=color;
+    pen.beginPath();
+    pen.moveTo(x+.5,0);
+    pen.lineTo(x+.5,height);
+    pen.stroke();
+  }
+  for(const gap of gaps)vertical(gap,"#ffc98e");
+  vertical(radius,"#87e4e6");
+  pen.setLineDash([]);
+  pen.fillStyle="#d6e5ec";
+  pen.font="11px system-ui";
+  for(const meter of meterTicks(span,previewStep(span/height,28),from)){
+    const y=(meter-from)*height/span;
+    pen.fillRect(width,y===height?height-1:y,4,1);
+    pen.fillText(meter.toLocaleString("de-DE")+" m",width+5,Math.max(11,Math.min(height-3,y+4)),scaleWidth-6);
+  }
+  canvas.dataset.ready="true";
+}
+const comparisonImages=byId("comparison-images"), comparisonPanels=byId("comparison-panels");
+comparisonImages.ontoggle=renderModeComparison;
+function renderModeComparison(){
+  if(!comparisonAnchor||comparisonImages.hidden||!comparisonImages.open)return;
+  comparisonPanels.replaceChildren();
+  storeModeSettings();
+  for(const viewMode of config.modes){
+    const tiles=viewMode===mode?blocks:blocks.map(block=>blockForMode(viewMode,block.index)).filter(Boolean);
+    const {nearest,time,basis}=comparisonMatch(comparisonAnchor.ping,tiles);
+    const figure=document.createElement("figure");
+    const heading=document.createElement("figcaption");
+    const name=modeName(viewMode);
+    heading.textContent=nearest?name+" · Ping "+nearest.ping[3]+" · "+comparisonOffset(nearest,time)+" ("+basis+")":
+      name+" · Vergleichszeit außerhalb der Aufnahme";
+    figure.append(heading);
+    comparisonPanels.append(figure);
+    if(!nearest)continue;
+    const canvas=document.createElement("canvas");
+    canvas.setAttribute("role","img");
+    canvas.setAttribute("aria-label",name+" um Ping "+nearest.ping[3]);
+    figure.append(canvas,findingButton(name+" im Hauptbild öffnen",()=>{
+      if(viewMode===mode)highlightPing(nearest);
+      else{
+        compareMode(viewMode);
+        viewport.focus({preventScroll:true});
+        viewport.scrollIntoView({block:"nearest"});
+      }
+    }));
+    const image=imageSettings.get(viewMode);
+    const colors=lut[image?.palette]??lut[viewMode];
+    const values=image?.values??profiles.balanced;
+    const rendered=viewMode==="side"?drawPassPreview(canvas,nearest,null,values,colors,tiles):
+      drawDepthComparison(canvas,nearest,values,colors,image?.top??0,image?.span??config.depthMax,tiles);
+    rendered.catch(()=>{heading.textContent+=" · Bild konnte nicht geladen werden.";});
+  }
+}
+function renderPassPreviews(){
+  if(!passComparison||!passDetails.open)return;
+  const {alternatives,target,inWindow}=passComparison;
+  const settings=settingValues(), palette=lut[byId("palette").value]??lut.side;
+  passPreviews.replaceChildren();
+  for(const [index,candidate] of alternatives.entries()){
+    const {entry,distance,geometry}=candidate;
+    const figure=document.createElement("figure");
+    const button=findingButton((index+1)+". "+absoluteTime(entry.ping),()=>{
+      chooseCoordinatePass(candidate,target,alternatives,inWindow);
+      byId("coordinate-jump").click();
+    });
+    const canvas=document.createElement("canvas");
+    const cue=" · "+sideCoverageText(geometry);
+    canvas.setAttribute("role","img");
+    canvas.setAttribute("aria-label","SideVü, Ping "+entry.ping[3]+cue);
+    const caption=document.createElement("figcaption");
+    const source=coordinatePositionSource(entry);
+    caption.textContent=distanceText(distance)+" bis zum Bootspunkt"+(source?" · "+source:"")+cue;
+    figure.dataset.selected=String(entry===coordinateMatch);
+    figure.append(button,canvas,caption);
+    passPreviews.append(figure);
+    drawPassPreview(canvas,entry,geometry,settings,palette).catch(()=>{
+      if(figure.isConnected)caption.textContent+=" · Bild konnte nicht geladen werden.";
+    });
+  }
+}
+passDetails.ontoggle=renderPassPreviews;
+function chooseCoordinatePass(match,target,alternatives,inWindow){
+  const keepFit=fitCoordinate;
+  clearTimeSearch();
+  setComparison(match.entry.ping);
+  highlightPing(match.entry,false,true);
+  coordinateMatch=match.entry;
+  coordinateTarget=target;
+  fitCoordinate=keepFit;
+  byId("coordinate-jump").hidden=false;
+  byId("coordinate-copy").hidden=false;
+  byId("coordinate-copy-status").textContent="";
+  const {ping}=match.entry;
+  const record=[document.title,modeName(mode),"Gemeldete Koordinate (WGS 84) "+target.join(", "),
+    pingRecord(ping),"Abstand Meldung zum Bootspunkt "+distanceText(match.distance)];
+  let text="Nächster Bootspunkt dieser Vorbeifahrt · "+coordinates(match.entry.ping)+
+    " · Abstand zur Eingabe "+distanceText(match.distance);
+  const source=coordinatePositionSource(match.entry);
+  if(source){
+    text+=" · "+source;
+    record.push(source);
+  }
+  if(inWindow){
+    text+=" · Suche im Zeitfenster";
+    record.push("Suche im Zeitfenster");
+  }
+  if(isSide()){
+    const {block}=match.entry;
+    const coverage=sideCoverageText(match.geometry);
+    text+=" · "+coverage;
+    record.push(coverage);
+    const column=sideEstimateColumn(block,match.geometry);
+    if(column!==null){
+      const marker=document.createElement("span");
+      marker.className="coordinate-estimate";
+      marker.style.left=column/block.width*100+"%";
+      marker.textContent="≈";
+      block.node.querySelector(".time-marker").append(marker);
+    }
+  }
+  coordinateRecord={text:record.join(" | ")};
+  byId("coordinate-result").textContent=text;
+  const passes=byId("coordinate-passes");
+  passes.hidden=alternatives.length<2;
+  if(!passes.hidden&&passComparison?.alternatives!==alternatives){
+    passComparison={target,alternatives,inWindow};
+    passes.replaceChildren(...alternatives.map(candidate=>
+      findingButton(absoluteTime(candidate.entry.ping)+" · "+distanceText(candidate.distance)+" · "+sideCoverage(candidate.geometry),
+        ()=>chooseCoordinatePass(candidate,target,alternatives,inWindow))));
+    passDetails.hidden=false;
+    renderPassPreviews();
+  }
+  [...passes.children].forEach((button,index)=>{
+    button.setAttribute("aria-pressed",String(alternatives[index]===match));
+  });
+  [...passPreviews.children].forEach((figure,index)=>{
+    figure.dataset.selected=String(alternatives[index]===match);
+  });
+  drawBoatTrack();
+}
+byId("coordinate-input").oninput=()=>{
+  clearCoordinateMatch();
+  drawBoatTrack();
+};
+byId("coordinate-search").onsubmit=event=>{
+  event.preventDefault();
+  clearCoordinateMatch();
+  drawBoatTrack();
+  const output=byId("coordinate-result");
+  const target=parseCoordinates(byId("coordinate-input").value);
+  if(!target){
+    output.textContent="Breite und Länge in Dezimalgrad oder in Grad und Minuten mit Himmelsrichtung eingeben.";
+    return;
+  }
+  const channel=isSide()?Number(trackChannel.value):0;
+  if(trackData?.channel!==channel)trackData=collectTrack(channel);
+  const inWindow=trackNearby.checked&&Boolean(trackSelection);
+  const entries=coordinateSearchEntries(trackEntries(trackData));
+  const {closest,passes}=findCoordinatePasses(target,entries,isSide()?config.sideMax:null);
+  if(!closest){
+    output.textContent="Im gewählten Bereich ist keine Bootsposition gespeichert.";
+    return;
+  }
+  const alternatives=passes.slice(0,5);
+  if(isSide()){
+    for(const candidate of alternatives.length?alternatives:[closest]){
+      candidate.geometry=sideSearchGeometry(candidate.entry,target,entries);
+    }
+  }
+  const count=byId("coordinate-pass-count");
+  count.hidden=passes.length<2;
+  count.textContent=passes.length+" mögliche Vorbeifahrten im Suchradius"+(passes.length>5?" · die 5 nächsten angezeigt":"");
+  chooseCoordinatePass(alternatives[0]??closest,target,alternatives,inWindow);
+};
+byId("coordinate-jump").onclick=()=>{
+  if(!coordinateMatch)return;
+  const {block,index}=coordinateMatch;
+  centerOnPing(block,(index+.5)/(isSide()?block.height:block.width));
+};
+byId("coordinate-copy").onclick=()=>{
+  const record=coordinateRecord;
+  if(record)copyRecord(record.text,byId("coordinate-copy-status"),()=>coordinateRecord===record);
+};
+byId("coordinate-map-fit").onclick=()=>{
+  fitCoordinate=!fitCoordinate;
+  drawBoatTrack();
+};
+function drawCoordinateOnTrack(pen,projected,width,height,toPixel){
+  const legend=byId("coordinate-map-legend"), fit=byId("coordinate-map-fit");
+  legend.hidden=!coordinateTarget;
+  if(!coordinateTarget)return;
+  const note=byId("coordinate-map-note");
+  const point=projected?toPixel(...projected):null;
+  const visible=point&&point.x>=12&&point.x<=width-12&&point.y>=12&&point.y<=height-12;
+  fit.hidden=!projected||(visible&&!fitCoordinate);
+  fit.setAttribute("aria-pressed",String(fitCoordinate));
+  fit.textContent=fitCoordinate?"Nur Spur einpassen":"Spur und Meldung einpassen";
+  note.textContent=!point?"Gemeldete Koordinate außerhalb der lokalen Spurkarte":
+    visible?"◇ Gemeldete Koordinate · gestrichelt zur aufgezeichneten Bootsposition":
+    "Gemeldete Koordinate außerhalb des sichtbaren Ausschnitts";
+  if(!visible)return;
+  const boat=trackPixels.find(({entry})=>entry.ping===coordinateMatch?.ping);
+  const {x,y}=point;
+  pen.save();
+  pen.strokeStyle="#efb9f4";
+  pen.lineWidth=1.5;
+  if(boat){
+    pen.setLineDash([4,3]);
+    pen.beginPath();
+    pen.moveTo(boat.x,boat.y);
+    pen.lineTo(x,y);
+    pen.stroke();
+  }
+  pen.setLineDash([]);
+  pen.beginPath();
+  pen.moveTo(x,y-9);
+  pen.lineTo(x+9,y);
+  pen.lineTo(x,y+9);
+  pen.lineTo(x-9,y);
+  pen.closePath();
+  pen.stroke();
+  pen.restore();
+}
+function drawTargetOnTrack(pen,projected,width,height,toPixel){
+  const legend=byId("target-map-legend");
+  const point=projected?toPixel(projected[0],projected[1]):null;
+  const visible=point&&point.x>=12&&point.x<=width-12&&point.y>=12&&point.y<=height-12;
+  legend.hidden=!visible;
+  if(!visible)return;
+  pen.save();
+  pen.strokeStyle="#c792ea";
+  pen.fillStyle="#c792ea";
+  pen.lineWidth=1.5;
+  if(targetOnTrack&&trackData?.projection){
+    const boat=trackData.projection(targetOnTrack.ping);
+    const from=toPixel(boat[0],boat[1]);
+    pen.setLineDash([5,4]);
+    pen.beginPath();
+    pen.moveTo(from.x,from.y);
+    pen.lineTo(point.x,point.y);
+    pen.stroke();
+    pen.setLineDash([]);
+  }
+  pen.beginPath();
+  pen.arc(point.x,point.y,6,0,Math.PI*2);
+  pen.globalAlpha=.9;
+  pen.fill();
+  pen.globalAlpha=1;
+  pen.beginPath();
+  pen.moveTo(point.x-10,point.y);
+  pen.lineTo(point.x+10,point.y);
+  pen.moveTo(point.x,point.y-10);
+  pen.lineTo(point.x,point.y+10);
+  pen.stroke();
+  pen.restore();
+}
+function drawBoatTrack(){
+  if(!trackPanel.open)return;
+  if(referenceRun&&referenceRun.key!==referenceScope().key){
+    clearReferenceComparison("Ausschnitt geändert. Starte den Vergleich erneut.");
+  }
+  const channel=isSide()?Number(trackChannel.value):0;
+  byId("track-channel-label").hidden=!isSide();
+  trackNearby.disabled=!trackSelection;
+  if(trackData?.channel!==channel)trackData=collectTrack(channel);
+  const entries=trackEntries(trackData);
+  byId("export-pings").disabled=!entries.length;
+  const located=entries.filter(entry=>hasGPS(entry.ping));
+  const showDepth=trackDepth.checked, depthDomain=config.gpsDepthRange;
+  const {clientWidth:width,clientHeight:height}=trackMap;
+  if(!width||!height)return;
+  const scale=Math.min(2,window.devicePixelRatio||1);
+  trackMap.width=Math.round(width*scale);
+  trackMap.height=Math.round(height*scale);
+  const pen=trackMap.getContext("2d");
+  pen.scale(scale,scale);
+  trackPixels=[];
+  updateTrackLabel();
+  const info=byId("track-info");
+  updateTrackDepthLegend(showDepth&&located.length>0,depthDomain);
+  if(!located.length){
+    info.textContent="In diesem Ausschnitt ist keine Bootsposition gespeichert.";
+    byId("target-map-legend").hidden=true;
+    drawCoordinateOnTrack(pen,null,width,height);
+    return;
+  }
+  let left=Infinity, right=-Infinity, bottom=Infinity, top=-Infinity;
+  for(const entry of located){
+    left=Math.min(left,entry.east);
+    right=Math.max(right,entry.east);
+    bottom=Math.min(bottom,entry.north);
+    top=Math.max(top,entry.north);
+  }
+  // The tangent-plane chart is local. A distant input is still searchable by distance.
+  const target=coordinateTarget&&trackData.projection&&trackDistance(coordinateTarget,trackData.origin)<=100000?
+    trackData.projection(coordinateTarget):null;
+  if(target&&fitCoordinate){
+    left=Math.min(left,target[0]);
+    right=Math.max(right,target[0]);
+    bottom=Math.min(bottom,target[1]);
+    top=Math.max(top,target[1]);
+  }
+  let estimatePoint=null;
+  if(targetOnTrack&&trackData.projection){
+    estimatePoint=trackData.projection(targetOnTrack.coordinate);
+    left=Math.min(left,estimatePoint[0]);
+    right=Math.max(right,estimatePoint[0]);
+    bottom=Math.min(bottom,estimatePoint[1]);
+    top=Math.max(top,estimatePoint[1]);
+  }
+  const margin=42;
+  const pixelsPerMeter=Math.min(Math.max(1,width-2*margin)/Math.max(1,right-left),
+    Math.max(1,height-2*margin)/Math.max(1,top-bottom));
+  const toPixel=(east,north)=>({
+    x:width/2+(east-(left+right)/2)*pixelsPerMeter,
+    y:height/2-(north-(bottom+top)/2)*pixelsPerMeter
+  });
+  trackPixels=located.map(entry=>({entry,...toPixel(entry.east,entry.north)}));
+  const paths=new Map();
+  let breaks=0;
+  trackPixels.forEach(({entry,x,y},i)=>{
+    if(!i)return;
+    if(!entry.connected){breaks++;return;}
+    const previous=trackPixels[i-1];
+    const color=showDepth?trackDepthColor(previous.entry.ping,entry.ping,depthDomain):"#5dd0d6";
+    if(!paths.has(color))paths.set(color,new Path2D());
+    const path=paths.get(color);
+    path.moveTo(previous.x,previous.y);
+    path.lineTo(x,y);
+  });
+  pen.lineWidth=showDepth?3:1.5;
+  pen.lineCap="round";
+  for(const [color,path] of paths){
+    pen.strokeStyle=color;
+    pen.stroke(path);
+  }
+  for(const [i,{entry,x,y}] of trackPixels.entries()){
+    if(i&&!entry.connected){pen.fillStyle="#efb676";pen.fillRect(x-2,y-2,4,4);}
+    if(entry.ping===trackSelection?.ping){
+      pen.beginPath();
+      pen.arc(x,y,6,0,Math.PI*2);
+      pen.strokeStyle="#f8efad";
+      pen.lineWidth=2;
+      pen.stroke();
+    }
+  }
+  drawCoordinateOnTrack(pen,target,width,height,toPixel);
+  drawTargetOnTrack(pen,estimatePoint,width,height,toPixel);
+  pen.font="12px system-ui";
+  pen.fillStyle="#c7d5df";
+  const first=trackPixels[0], last=trackPixels[trackPixels.length-1];
+  const endpoints=Math.hypot(first.x-last.x,first.y-last.y)<24?
+    [[first,"Anfang / Ende"]]:[[first,"Anfang"],[last,"Ende"]];
+  for(const [{x,y},label] of endpoints){
+    pen.beginPath();
+    pen.arc(x,y,3,0,Math.PI*2);
+    pen.fill();
+    const textWidth=pen.measureText(label).width;
+    pen.fillText(label,x+textWidth+12<=width?x+8:x-textWidth-8,y-7);
+  }
+  pen.fillText("N ↑",15,24);
+  const scaleTarget=width*.18/pixelsPerMeter;
+  const power=10**Math.floor(Math.log10(scaleTarget));
+  const metersPerBar=(scaleTarget>=5*power?5:scaleTarget>=2*power?2:1)*power;
+  const bar=metersPerBar*pixelsPerMeter;
+  pen.fillRect(15,height-14,bar,2);
+  const barText=metersPerBar>=1000?(metersPerBar/1000).toLocaleString("de-DE")+" km":
+    metersPerBar.toLocaleString("de-DE")+" m";
+  pen.fillText(barText,15,height-20);
+  info.textContent=located.length.toLocaleString("de-DE")+" Pings mit Bootsposition · "+
+    (entries.length-located.length).toLocaleString("de-DE")+" ohne · "+
+    breaks.toLocaleString("de-DE")+" Unterbrechungen durch Zeitlücken, fehlende Positionen oder Sprünge.";
+}
+byId("show-boat-track").onclick=()=>{
+  trackPanel.open=true;
+  if(selectedPoint){
+    const {block,x,y,channel,ping}=selectedPoint;
+    const index=Math.floor(isSide()?y*block.height:x*block.width);
+    setTrackSelection({block,index,channel,ping});
+  }else drawBoatTrack();
+  trackPanel.scrollIntoView({block:"nearest"});
+};
+trackChannel.onchange=()=>{
+  trackSelection=null;
+  clearCoordinateMatch();
+  drawBoatTrack();
+};
+trackNearby.onchange=()=>{
+  clearCoordinateMatch();
+  drawBoatTrack();
+};
+trackDepth.onchange=drawBoatTrack;
+trackPanel.ontoggle=drawBoatTrack;
+new ResizeObserver(drawBoatTrack).observe(trackMap);
+trackMap.onclick=event=>{
+  const rect=trackMap.getBoundingClientRect();
+  const x=event.clientX-rect.left, y=event.clientY-rect.top;
+  let best=null, nearest=18;
+  for(const point of trackPixels){
+    const distance=Math.hypot(point.x-x,point.y-y);
+    if(distance<=nearest){best=point.entry;nearest=distance;}
+  }
+  if(best){clearTimeSearch();setComparison(best.ping);highlightPing(best);}
+};
+trackMap.onkeydown=event=>{
+  if(!["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Home","End"].includes(event.key)||!trackPixels.length)return;
+  event.preventDefault();
+  const index=trackPixels.findIndex(({entry})=>entry.ping===trackSelection?.ping);
+  const direction=event.key==="ArrowLeft"||event.key==="ArrowUp"?-1:1;
+  const next=event.key==="Home"?0:event.key==="End"?trackPixels.length-1:
+    Math.min(trackPixels.length-1,Math.max(0,index+direction));
+  clearTimeSearch();
+  const entry=trackPixels[next].entry;
+  setComparison(entry.ping);
+  highlightPing(entry,false);
+};
+try{
+  const saved=localStorage.getItem(storageKey);
+  if(saved)for(const [id,finding] of readFindings(saved))findings.set(id,finding);
+}catch{
+  byId("finding-status").textContent="Browserkopie nicht verfügbar. Gesicherte JSON-Dateien können geladen werden.";
+}
+renderFindings();
+restoreView();
+loadImageSettings();
+setDefaultSearchDate();
+buildTrack(Number(pos.max));
+</script></body></html>
