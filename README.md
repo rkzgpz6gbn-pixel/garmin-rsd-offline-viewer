@@ -8,6 +8,8 @@ I maintain this viewer for a local use case in the Schwalm-Eder district in Germ
 
 With support from Codex for Open Source, I'd start by writing repeatable tests for incomplete recordings and missing GPS data. Then I'd document how to check the estimates against a known underwater target, so someone outside the project can repeat the test without access to our recordings. I also want to try an optional local model that suggests parts of the image for a person to review. That feature is planned, not shipped. The viewer will remain usable without it.
 
+My current Codex usage limit makes it hard to keep working on the viewer consistently. When I hit the limit during debugging or test development, I have to pause that work until it resets. More included usage would let me finish those tasks without splitting them across several sessions.
+
 ## Einrichtung und Start
 
 Voraussetzung: Python 3.9 oder neuer. Im Projektordner:
